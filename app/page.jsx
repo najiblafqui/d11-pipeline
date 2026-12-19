@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const STAGES = [
   'Discovery',
@@ -14,124 +14,6 @@ const STAGES = [
 ];
 
 const BRANDS = ['D11', 'Omega Seventh'];
-
-const STORAGE_KEY = 'd11-pipeline-v1';
-
-function isoPlus(days) {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-function seedRows() {
-  return [
-    {
-      id: 's1',
-      company: 'Northwind Metals (sample)',
-      contact: 'Demo contact — A. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'Omega Seventh',
-      stage: 'Proposal',
-      value: 240000,
-      source: 'Referral (sample)',
-      nextAction: 'Send revised bitumen 50/70 offer',
-      nextDate: isoPlus(2),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's2',
-      company: 'Atlas Commodities (sample)',
-      contact: 'Demo contact — B. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'Omega Seventh',
-      stage: 'Negotiation',
-      value: 480000,
-      source: 'LinkedIn (sample)',
-      nextAction: 'Agree payment terms and shipping window',
-      nextDate: isoPlus(-1),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's3',
-      company: 'Meridian Property Partners (sample)',
-      contact: 'Demo contact — C. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'D11',
-      stage: 'Qualified',
-      value: 1200000,
-      source: 'Event (sample)',
-      nextAction: 'Book discovery call',
-      nextDate: isoPlus(5),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's4',
-      company: 'Cedar Trade House (sample)',
-      contact: 'Demo contact — D. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'Omega Seventh',
-      stage: 'Discovery',
-      value: 90000,
-      source: 'Inbound email (sample)',
-      nextAction: 'Qualify volume and destination port',
-      nextDate: isoPlus(1),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's5',
-      company: 'Horizon Industrial Supply (sample)',
-      contact: 'Demo contact — E. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'D11',
-      stage: 'Founder Decision',
-      value: 650000,
-      source: 'Supplier intro (sample)',
-      nextAction: 'Founder review of JV terms',
-      nextDate: isoPlus(4),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's6',
-      company: 'Sahel Logistics (sample)',
-      contact: 'Demo contact — F. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'D11',
-      stage: 'Outreach',
-      value: 75000,
-      source: 'Cold outreach (sample)',
-      nextAction: 'Follow up after first email',
-      nextDate: isoPlus(-3),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-    {
-      id: 's7',
-      company: 'Blue Harbor Trading (sample)',
-      contact: 'Demo contact — G. Example',
-      email: 'demo@example.com',
-      phone: '',
-      brand: 'Omega Seventh',
-      stage: 'Won',
-      value: 150000,
-      source: 'Referral (sample)',
-      nextAction: 'Invoice and schedule first shipment',
-      nextDate: isoPlus(7),
-      notes: 'Sample row. Replace with a real opportunity.',
-      sample: true,
-    },
-  ];
-}
 
 function money(n) {
   if (!n && n !== 0) return '—';
@@ -167,33 +49,32 @@ function emptyForm() {
 
 export default function Page() {
   const [rows, setRows] = useState(null);
+  const [loadError, setLoadError] = useState('');
   const [brand, setBrand] = useState('All');
   const [stage, setStage] = useState('All');
   const [q, setQ] = useState('');
   const [view, setView] = useState('board');
-  const [editing, setEditing] = useState(null); // null | {id?} 
+  const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    let initial = null;
+  const load = useCallback(async () => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) initial = JSON.parse(raw);
+      const res = await fetch('/api/opportunities', { cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not load the board.');
+      setRows(data.opportunities);
+      setLoadError('');
     } catch (e) {
-      initial = null;
+      setRows([]);
+      setLoadError(e.message);
     }
-    if (!Array.isArray(initial)) initial = seedRows();
-    setRows(initial);
   }, []);
 
   useEffect(() => {
-    if (rows) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(rows));
-      } catch (e) {}
-    }
-  }, [rows]);
+    load();
+  }, [load]);
 
   const filtered = useMemo(() => {
     if (!rows) return [];
@@ -236,35 +117,69 @@ export default function Page() {
     setErr('');
   }
 
-  function save() {
+  async function save() {
     if (!form.company.trim()) {
       setErr('Company is required.');
       return;
     }
-    const clean = {
-      ...form,
-      company: form.company.trim(),
-      value: form.value === '' ? 0 : Number(form.value),
-      sample: false,
-    };
-    if (editing && editing.id) {
-      setRows((rs) => rs.map((r) => (r.id === editing.id ? { ...r, ...clean, id: r.id } : r)));
-    } else {
-      setRows((rs) => [{ ...clean, id: 'o' + Date.now().toString(36) }, ...rs]);
+    setBusy(true);
+    setErr('');
+    try {
+      const payload = { ...form, value: form.value === '' ? 0 : Number(form.value) };
+      const isEdit = Boolean(editing && editing.id);
+      const res = await fetch(
+        isEdit ? '/api/opportunities/' + editing.id : '/api/opportunities',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save.');
+      setEditing(null);
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
     }
-    setEditing(null);
   }
 
-  function remove() {
+  async function remove() {
     if (!editing || !editing.id) return;
     if (!window.confirm('Delete this opportunity?')) return;
-    setRows((rs) => rs.filter((r) => r.id !== editing.id));
-    setEditing(null);
+    setBusy(true);
+    try {
+      const res = await fetch('/api/opportunities/' + editing.id, { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Could not delete.');
+      }
+      setEditing(null);
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
-  function resetSamples() {
-    if (!window.confirm('Replace everything on the board with the sample rows?')) return;
-    setRows(seedRows());
+  async function deleteSamples() {
+    if (!window.confirm('Delete all sample rows? Your real opportunities are kept.')) return;
+    setBusy(true);
+    try {
+      const res = await fetch('/api/opportunities?sample=1', { method: 'DELETE' });
+      if (!res.ok) {
+        const data = await res.json();
+        throw new Error(data.error || 'Could not delete the samples.');
+      }
+      await load();
+    } catch (e) {
+      setLoadError(e.message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   function exportJson() {
@@ -299,16 +214,28 @@ export default function Page() {
             <div className="sub">Opportunities &amp; contacts — D11 Group · Omega Seventh</div>
           </div>
         </div>
-        <span className="badge-proto">Prototype v0.1</span>
+        <span className="badge-proto">v0.2 · shared database</span>
       </header>
+
+      {loadError && (
+        <div className="sample-banner" style={{ borderColor: 'rgba(217,83,79,.5)' }}>
+          <span>
+            <strong>Could not reach the database.</strong> {loadError}
+          </span>
+        </div>
+      )}
 
       {sampleCount > 0 && (
         <div className="sample-banner">
           <span>
             <strong>Sample data only.</strong> {sampleCount} demo rows marked
-            &quot;sample&quot; so you can see the board working. Edit or delete them and add
-            your real companies. Nothing here was verified.
+            &quot;sample&quot; so you can see the board working. Delete them all when you
+            start with real companies. Nothing here was verified.
           </span>
+          <div style={{ flex: 1 }} />
+          <button className="btn small" onClick={deleteSamples} disabled={busy}>
+            Delete all samples
+          </button>
         </div>
       )}
 
@@ -384,9 +311,6 @@ export default function Page() {
             <button className="btn ghost" onClick={exportJson}>
               Export JSON
             </button>
-            <button className="btn ghost" onClick={resetSamples}>
-              Reset samples
-            </button>
             <button className="btn primary" onClick={openNew}>
               + New opportunity
             </button>
@@ -395,7 +319,7 @@ export default function Page() {
       </div>
 
       {rows === null ? (
-        <div className="empty">Loading…</div>
+        <div className="empty">Loading the board…</div>
       ) : view === 'board' ? (
         <div className="board">
           {STAGES.map((s) => (
@@ -493,7 +417,7 @@ export default function Page() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>{editing.id ? 'Edit opportunity' : 'New opportunity'}</h2>
             <div className="hint">
-              Saved in this browser only. Nothing is sent anywhere.
+              Saved to the shared database — it shows on every device you open this on.
             </div>
 
             <div className="grid2">
@@ -604,15 +528,15 @@ export default function Page() {
             {err && <div className="err">{err}</div>}
 
             <div className="modal-actions">
-              <button className="btn primary" onClick={save}>
-                Save
+              <button className="btn primary" onClick={save} disabled={busy}>
+                {busy ? 'Saving…' : 'Save'}
               </button>
-              <button className="btn" onClick={() => setEditing(null)}>
+              <button className="btn" onClick={() => setEditing(null)} disabled={busy}>
                 Cancel
               </button>
               <div className="spacer" />
               {editing.id && (
-                <button className="btn danger" onClick={remove}>
+                <button className="btn danger" onClick={remove} disabled={busy}>
                   Delete
                 </button>
               )}
@@ -622,7 +546,7 @@ export default function Page() {
       )}
 
       <footer style={{ marginTop: 28, color: '#6b675f', fontSize: 12.5 }}>
-        D11 Pipeline · prototype · data stored locally in this browser (localStorage) ·
+        D11 Pipeline · v0.2 · rows live in Postgres, so phone and laptop show the same board ·
         black &amp; gold
       </footer>
     </div>

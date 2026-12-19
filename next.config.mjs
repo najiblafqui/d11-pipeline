@@ -1,8 +1,5 @@
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
-export default {
-  output: 'export',
-  basePath,
-  assetPrefix: basePath || undefined,
+/** @type {import('next').NextConfig} */
+const nextConfig = {
   images: { unoptimized: true },
-  trailingSlash: true,
 };
+export default nextConfig;

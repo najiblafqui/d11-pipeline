@@ -142,3 +142,20 @@ td.overdue { color: #E08A6B; }
   .stats { grid-template-columns: 1fr 1fr; }
   .grid2 { grid-template-columns: 1fr; }
 }
+
+/* Lock screen */
+.lockwrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.lockbox {
+  width: 100%; max-width: 380px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 12px; padding: 28px 24px; display: flex; flex-direction: column; gap: 10px;
+}
+.lockbox .mark { width: 44px; height: 44px; margin-bottom: 6px; }
+.lockbox h1 { margin: 0; font-size: 17px; letter-spacing: .2em; font-weight: 600; }
+.locksub { margin: 0 0 8px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.locklabel { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.lockbox input {
+  font-size: 17px; letter-spacing: .16em; text-align: center; text-transform: uppercase;
+  padding: 12px 10px;
+}
+.lockbtn { margin-top: 6px; padding: 12px; font-size: 15px; }
+.lockfoot { margin: 8px 0 0; color: #6b675f; font-size: 12px; text-align: center; }

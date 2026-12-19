@@ -3,9 +3,13 @@
 A small, real prototype of an opportunities/CRM board for D11 Group and Omega Seventh:
 companies and contacts with stage, value, source, next action and date, with add/edit/filter.
 
-**Status: prototype v0.1.** Data is stored locally in the browser (localStorage). There is no
-backend, no login, no sync between devices and no real company data. The rows shipped with the
-app are clearly marked samples.
+**Status: v0.2.** Rows live in Postgres (Neon, free plan) behind API routes, so the same board
+opens on phone and laptop. There is no login yet: anyone with the URL can read and edit. The rows
+shipped with the app are clearly marked samples and can be deleted in one click.
+
+- Live: https://d11-pipeline.vercel.app/
+- Hosting: Vercel Hobby (Next.js app + API routes)
+- Database: Neon Postgres, Frankfurt, free plan (`DATABASE_URL` env var)
 
 ## Run locally
 
@@ -14,19 +18,17 @@ npm install
 npm run dev
 ```
 
-## Build a static site
+## Database
 
-```bash
-NEXT_PUBLIC_BASE_PATH=/d11-pipeline npm run build   # outputs ./out
-```
+`DATABASE_URL` points at the Neon Postgres branch. The schema is created on first request
+(`opportunities`, `app_meta`) and the sample rows are seeded once.
 
 ## Deploy
 
-The live site is served from the `gh-pages` branch by GitHub Pages:
-https://najiblafqui.github.io/d11-pipeline/
+Every push to `main` deploys to Vercel. The old GitHub Pages URL redirects here.
 
 ## What it does not do yet
 
-- No database: rows live in one browser only (Postgres/Neon is the next step).
-- No auth and no multi-user access.
-- No email or reminder sending; JSON export is the only way out of the browser.
+- No login or passcode: the URL is the only thing protecting the board.
+- No contacts table separate from opportunities, no attachments, no activity log.
+- No email or reminder sending; JSON export is the only way out.

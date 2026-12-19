@@ -14,7 +14,7 @@ export async function middleware(request) {
   const pass = process.env.APP_PASSCODE;
   const { pathname } = request.nextUrl;
 
-  if (pathname === '/unlock' || pathname === '/api/unlock') {
+  if (pathname === '/unlock' || pathname === '/api/unlock' || pathname.startsWith('/api/cron/')) {
     return NextResponse.next();
   }
 

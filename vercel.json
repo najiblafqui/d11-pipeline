@@ -1,0 +1,5 @@
+{
+  "crons": [
+    { "path": "/api/cron/research?key=01ea169cdd7c830514ba4a5b00f6d4aa", "schedule": "0 5 * * *" }
+  ]
+}

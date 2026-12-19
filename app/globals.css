@@ -103,13 +103,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
 .card:hover { background: #161616; border-color: #333; border-left-color: var(--gold-soft); }
 .card .co { font-weight: 600; font-size: 13.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .card .contact { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
-.card .row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
+.card .row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 6px; flex-wrap: nowrap; }
+.card .row .tag { flex: 0 0 auto; }
+.card .row .val { flex: 0 0 auto; }
 .card .val { font-size: 13px; color: var(--gold-soft); font-weight: 600; }
 .card .next { font-size: 12.5px; color: #CFC8B8; margin-top: 8px; border-top: 1px dashed #242424; padding-top: 7px; }
 .card .next .date { color: var(--muted); }
 .card .next .date.overdue { color: #E08A6B; font-weight: 600; }
 
-.tag { font-size: 10.5px; letter-spacing: .07em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+.tag { font-size: 10px; white-space: nowrap; letter-spacing: .07em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
 .tag.d11 { color: #D9C989; border-color: rgba(201,162,39,.35); }
 .tag.omega { color: #B7C7D9; border-color: rgba(140,170,200,.3); }
 .tag.sample { color: #E08A6B; border-color: rgba(224,138,107,.45); background: rgba(224,138,107,.07); }

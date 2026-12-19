@@ -120,9 +120,10 @@ export async function POST(request) {
       const rows = await q`SELECT * FROM findings WHERE id = ${b.id}`;
       if (!rows.length) return NextResponse.json({ error: 'Finding not found' }, { status: 404 });
       const f = rows[0];
+      const fallbackCompany = (f.title || '').slice(0, 90);
       const lead = await q`INSERT INTO leads (company, contact, role_title, country, stage, next_action, next_date, owner, source_url, finding_id, notes)
-        VALUES (${b.company || f.org || f.source_name || f.title}, ${b.contact || ''}, ${b.roleTitle || ''}, ${b.country || f.country || ''},
-                ${b.stage || 'New'}, ${b.nextAction || 'Read the source and decide the offer'}, ${b.nextDate || plusDays(2)},
+        VALUES (${b.company || f.org || fallbackCompany}, ${b.contact || ''}, ${b.roleTitle || ''}, ${b.country || f.country || ''},
+                ${b.stage || 'New'}, ${b.nextAction || 'Open the source, name the company and decide the offer'}, ${b.nextDate || plusDays(2)},
                 'Forge', ${f.source_url}, ${f.id}, ${b.notes || f.title})
         RETURNING *`;
       await q`UPDATE findings SET status = 'promoted' WHERE id = ${f.id}`;

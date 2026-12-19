@@ -337,7 +337,7 @@ export default function Page() {
           <input
             className="search"
             type="text"
-            placeholder="Company, contact, source, next action…"
+            placeholder="Search company, contact, notes…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />

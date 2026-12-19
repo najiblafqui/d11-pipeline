@@ -70,7 +70,7 @@ input[type="text"], input[type="number"], input[type="date"], input[type="email"
   border-radius: 6px; padding: 8px 10px; font: inherit; outline: none; min-width: 0;
 }
 input:focus, select:focus, textarea:focus { border-color: var(--gold); }
-.search { min-width: 240px; }
+.search { min-width: 220px; }
 
 .btn {
   border: 1px solid var(--line); background: var(--panel-2); color: var(--text);
@@ -85,7 +85,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
 .spacer { flex: 1; }
 
 /* Board */
-.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(240px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+.board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(205px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
 .col { background: #0F0F0F; border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 220px; }
 .col-head {
   display: flex; align-items: center; justify-content: space-between;
@@ -101,7 +101,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--gold); }
   border-radius: 6px; padding: 10px 11px; cursor: pointer;
 }
 .card:hover { background: #161616; border-color: #333; border-left-color: var(--gold-soft); }
-.card .co { font-weight: 600; font-size: 14px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.card .co { font-weight: 600; font-size: 13.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .card .contact { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
 .card .row { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; gap: 8px; }
 .card .val { font-size: 13px; color: var(--gold-soft); font-weight: 600; }

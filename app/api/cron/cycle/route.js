@@ -24,6 +24,19 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_status text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_reason text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS site text DEFAULT ''`;
+
+  // A lead's own site comes from the official source it was found on, never from the page that mentioned it.
+  for (const src of COUNTERPARTY_SOURCES) {
+    const key = String(src.name).split(' — ')[0].split(' (')[0].trim();
+    if (!key) continue;
+    await q`UPDATE leads SET site = ${'https://' + src.official}
+      WHERE coalesce(site, '') = '' AND company ILIKE ${'%' + key + '%'}`;
+  }
+  // An address recorded from a third-party page (a news site, a directory) is not the counterparty's address: drop it.
+  await q`UPDATE leads SET email = '', email_status = '', email_source_url = '', email_source_title = '',
+      email_reason = 'cleared: the address was not published on the counterparty own site'
+    WHERE coalesce(site, '') <> '' AND coalesce(email_source_url, '') <> ''
+      AND position(regexp_replace(regexp_replace(site, '^https?://', ''), '/.*$', '') in email_source_url) = 0`;
   await q`CREATE TABLE IF NOT EXISTS sent_letters (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     lead_id uuid,

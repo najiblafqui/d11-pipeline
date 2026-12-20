@@ -236,7 +236,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
             </form>
             <div className="command-state">
               {err ? <span className="command-err">{err}</span> : null}
-              {running ? <span className="command-run">{running.text} · the floor is working</span> : null}
+              {running && !answer ? <span className="command-run">{running.text} · the floor is working</span> : null}
               {answer ? (
                 <span className={answer.ok ? 'command-ok' : 'command-err'}>
                   {answer.ok ? '' : 'Not run: '}
@@ -277,13 +277,15 @@ export default function Office({ engine, onOpen, onRefresh }) {
               title={'Open ' + d.role + ' records'}
             >
               <span className="plate">
-                <span className="plate-role">{d.role}</span>
+                <span className="plate-role">
+                  {d.role}
+                  {!running && answer && answer.roleId === d.id ? (
+                    <em className={'plate-tag ' + (answer.ok ? 'ok' : 'no')}>{answer.ok ? 'fait' : 'pas fait'}</em>
+                  ) : null}
+                </span>
                 <span className="plate-name">{d.name}</span>
                 {running && running.roleId === d.id ? (
                   <span className="plate-status"><i className="pulse" aria-hidden="true" />en cours · {running.text.length > 40 ? running.text.slice(0, 40) + '…' : running.text}</span>
-                ) : null}
-                {!running && answer && answer.roleId === d.id ? (
-                  <span className={'plate-status done'}>{answer.ok ? 'fait' : 'pas fait'}</span>
                 ) : null}
               </span>
               <span className="desk-edge" />

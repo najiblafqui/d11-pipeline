@@ -527,3 +527,8 @@ td.overdue { color: var(--late); }
   .plate-status { font-size: 12px; letter-spacing: .1em; }
   .seat { scroll-margin: 130px 0; }
 }
+
+/* The working desk sits above the room on its own ground, so no text shows through it. */
+.seat.busy { background: #0A0806 !important; }
+.plate-tag { margin-left: 7px; font-style: normal; letter-spacing: .18em; color: var(--gold-hi); }
+.plate-tag.no { color: var(--late); }

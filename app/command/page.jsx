@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Nav from '../../components/Nav';
 import Office from '../../components/Office';
+import Brief from '../../components/Brief';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -75,6 +76,10 @@ export default function Command() {
         </div>
         <Nav />
       </header>
+
+      {view === 'office' ? (
+        <Brief brief={(engine && engine.briefs && engine.briefs[0]) || null} cycle={engine && engine.lastCycle} />
+      ) : null}
 
       {view === 'office' ? (
         <Office engine={engine} onOpen={(m) => { setModule(m); setView('records'); }} onRefresh={loadEngine} />

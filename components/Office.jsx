@@ -132,6 +132,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
   }, [text, running, loadLog, onRefresh]);
 
   const e = engine || {};
+  const cycleDone = e.lastCycle && e.lastCycle.status === 'done' ? e.lastCycle : null;
   const findings = e.findings || [];
   const leads = e.leads || [];
   const drafts = e.drafts || [];
@@ -215,7 +216,13 @@ export default function Office({ engine, onOpen, onRefresh }) {
       <div className="room">
         <div className="room-head">
           <span>THE OFFICE</span>
-          <span className="room-note">every seat shows its last stored output · click a desk to open its records</span>
+          <span className="room-note">
+            {cycleDone
+              ? 'ronde du ' + new Date(cycleDone.finishedAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + ' ' +
+                new Date(cycleDone.finishedAt).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) + ' · ' +
+                (cycleDone.steps || []).length + ' steps stored · click a desk to open its records'
+              : 'every seat shows its last stored output · click a desk to open its records'}
+          </span>
         </div>
 
         <div className="room-space">

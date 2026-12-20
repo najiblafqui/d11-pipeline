@@ -19,6 +19,11 @@ export async function GET() {
       q`SELECT * FROM briefs ORDER BY created_at DESC LIMIT 3`,
       q`SELECT * FROM drafts ORDER BY created_at DESC LIMIT 40`,
     ]);
+    let lastCycle = null;
+    try {
+      const c = await q`SELECT id, started_at, finished_at, status, steps, brief_id FROM cycle_runs ORDER BY started_at DESC LIMIT 1`;
+      if (c.length) lastCycle = { id: c[0].id, startedAt: c[0].started_at, finishedAt: c[0].finished_at, status: c[0].status, steps: c[0].steps || [], briefId: c[0].brief_id };
+    } catch (e) {}
 
     return NextResponse.json({
       roles,
@@ -30,6 +35,7 @@ export async function GET() {
       ledger: ledger.map((l) => ({ id: l.id, kind: l.kind, label: l.label, amount: Number(l.amount), currency: l.currency, counterparty: l.counterparty || '', dueDate: iso(l.due_date), status: l.status, source: l.source || '' })),
       hr: hr.map((h) => ({ id: h.id, roleTitle: h.role_title, why: h.why || '', costNote: h.cost_note || '', priority: h.priority, status: h.status })),
       briefs: briefs.map((b) => ({ id: b.id, body: b.body, createdAt: b.created_at })),
+      lastCycle,
       drafts: drafts.map((d) => ({ id: d.id, roleId: d.role_id, kind: d.kind, language: d.language, title: d.title, body: d.body, status: d.status, createdAt: d.created_at })),
     });
   } catch (e) {

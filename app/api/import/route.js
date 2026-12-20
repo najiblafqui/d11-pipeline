@@ -4,6 +4,16 @@ import { sql, ensureDb } from '../../../lib/db';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Allow-Headers': 'content-type',
+};
+
+export async function OPTIONS() {
+  return new Response(null, { status: 204, headers: CORS });
+}
+
 // Import batches of rows read from the old Lovable platform into cc_records.
 // Guarded by the same key as the cron. Full row kept in data jsonb, nothing dropped.
 export async function POST(request) {
@@ -14,7 +24,7 @@ export async function POST(request) {
     const key = String(body.key || '');
     const rows = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
     if (!rows.length || !key || rows[0].value !== key) {
-      return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+      return NextResponse.json({ error: 'forbidden' }, { status: 403, headers: CORS });
     }
     const module = String(body.module || '').trim();
     if (!module) return NextResponse.json({ error: 'module required' }, { status: 400 });
@@ -31,8 +41,8 @@ export async function POST(request) {
       stored += 1;
     }
     const total = await q`SELECT count(*)::int AS n FROM cc_records WHERE module = ${module}`;
-    return NextResponse.json({ ok: true, module, received: items.length, stored, total: total[0].n });
+    return NextResponse.json({ ok: true, module, received: items.length, stored, total: total[0].n }, { headers: CORS });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: e.message }, { status: 500, headers: CORS });
   }
 }

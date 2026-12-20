@@ -17,7 +17,7 @@ const MODULES = [
 const ENGINE_TABS = ['engine'];
 
 export default function Command() {
-  const [counts, setCounts] = useState([]);
+  const [counts, setCounts] = useState(null);
   const [engine, setEngine] = useState(null);
   const [module, setModule] = useState('employees');
   const [records, setRecords] = useState(null);
@@ -59,7 +59,7 @@ export default function Command() {
   useEffect(() => { loadCounts(); loadEngine(); }, [loadCounts, loadEngine]);
   useEffect(() => { loadModule(module); }, [module, loadModule]);
 
-  const countOf = (m) => (counts.find((c) => c.module === m) || {}).n || 0;
+  const countOf = (m) => (counts === null ? '—' : ((counts.find((c) => c.module === m) || {}).n || 0));
 
   return (
     <div className="wrap">

@@ -24,14 +24,14 @@ export default function Funds() {
       <div className="letters-head">
         <span>FUNDS</span>
         <span className="letters-note">
-          {c.ok || 0} of {c.total || 0} identified on their own site · {c.by_email || 0} email · {c.by_form || 0} form · {c.by_phone || 0} number · {c.none || 0} no route
+          {(c.identified ?? c.ok) || 0} of {c.total || 0} identified on their own site · {c.by_email || 0} email · {c.by_form || 0} form · {c.by_phone || 0} number · {c.none || 0} no route
         </span>
       </div>
       {funds.map((f) => (
         <div key={f.name}>
           <div className="letter-row addr">
             <span className="letter-co">{f.name}</span>
-            <span className="letter-to">{f.email || f.form_url || f.phone || (f.route === 'unreachable' ? 'unreachable' : 'no route yet')}</span>
+            <span className="letter-to">{f.email || f.form_url || f.phone || (f.route === 'unreachable' ? 'site refused the read' : 'no published route')}</span>
             <span className="letter-src">{f.identity_ok ? (f.asset_class || 'mandate recorded') : (f.note || 'identity not confirmed')}</span>
             <button className="btn small" onClick={() => setOpenId(openId === f.name ? null : f.name)}>
               {openId === f.name ? 'Close' : 'File'}

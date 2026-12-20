@@ -20,8 +20,8 @@ const PLACE = {
   sage:     { x: 4,  y: 150, w: 18 },
   forge:    { x: 26, y: 150, w: 18 },
   meridian: { x: 48, y: 150, w: 18 },
-  ledger:   { x: 30, y: 300, w: 18 },
-  mnemos:   { x: 62, y: 300, w: 17 },
+  ledger:   { x: 30, y: 322, w: 18 },
+  mnemos:   { x: 62, y: 322, w: 17 },
 };
 
 // The floor lines follow the real order of work: research -> leads -> drafts -> money -> the brief.
@@ -29,10 +29,10 @@ const PLACE = {
 const WIRES = [
   { id: 'sage-forge', d: 'M216 200 L316 200', head: 'M316 194 L324 200 L316 206', hot: 'forge' },
   { id: 'forge-meridian', d: 'M540 200 L568 200', head: 'M568 194 L576 200 L568 206', hot: 'meridian' },
-  { id: 'meridian-ledger', d: 'M684 258 L684 288 L540 288 L540 293', head: 'M534 293 L540 300 L546 293', hot: 'ledger' },
-  { id: 'mnemos-line', d: 'M744 345 L684 345 L684 288', head: '', hot: 'mnemos' },
+  { id: 'meridian-ledger', d: 'M684 258 L684 308 L540 308 L540 315', head: 'M534 315 L540 322 L546 315', hot: 'ledger' },
+  { id: 'mnemos-line', d: 'M744 365 L684 365 L684 308', head: '', hot: 'mnemos' },
   { id: 'vesta-atlas', d: 'M252 62 L424 62', head: 'M424 56 L432 62 L424 68', hot: 'vesta' },
-  { id: 'ledger-atlas', d: 'M450 412 L450 550 L1160 550 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
+  { id: 'ledger-atlas', d: 'M450 432 L450 572 L1160 572 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
 ];
 
 const guessRole = (t) => {
@@ -211,7 +211,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
             </div>
           </div>
 
-          <svg className="floor" viewBox="0 0 1200 600" preserveAspectRatio="none" aria-hidden="true">
+          <svg className="floor" viewBox="0 0 1200 620" preserveAspectRatio="none" aria-hidden="true">
             {WIRES.map((w) => {
               const dest = desks.find((d) => d.id === w.hot);
               const litNow = (running && running.roleId === w.hot) || (answer && answer.roleId === w.hot);

@@ -16,6 +16,9 @@ const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
 const addDays = (n) => isoDay(Date.now() + n * DAY);
 const fr = (d) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 
+// A brand domain is only the counterparty's own when the page itself names the company.
+const ALTERNATE_SITES = [{ match: 'Palmeraie', site: 'https://www.palmeraieimmobilier.ma' }];
+
 async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_source_url text DEFAULT ''`;
@@ -24,6 +27,15 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_status text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_reason text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS site text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_url text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_title text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_action text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_status text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_ref text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS form_at timestamptz`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone_url text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS route text DEFAULT ''`;
 
   // A lead's own site comes from the official source it was found on, never from the page that mentioned it.
   for (const src of COUNTERPARTY_SOURCES) {
@@ -137,30 +149,52 @@ export async function GET(request) {
     }
     log('forge', moved + ' prospect(s) remis en mouvement, ' + escalated + ' en retard escalade(s) en tete du brief.', moved + escalated);
 
-    // 2b. VERIFY - does the counterparty publish an address on its own domain? Keep the URL.
+    // 2b. VERIFY - how can this counterparty actually be reached, from its own pages?
+    // Email first, then a contact form, then a published switchboard number. Nothing guessed.
     let verified = 0, unpublished = 0;
     const toCheck = await q`SELECT id, company, source_url, site FROM leads
-      WHERE coalesce(email_status, '') = '' ORDER BY created_at DESC LIMIT 5`;
+      WHERE coalesce(route, '') = '' ORDER BY created_at DESC LIMIT 5`;
     for (const l of toCheck) {
       if (Date.now() - started > 34000) break;
-      let r;
-      if (!l.site) r = { status: 'not published', reason: 'no official site recorded for this counterparty', readAt: new Date().toISOString() };
-      else {
-        try { r = await verifyAddress(l.site); } catch (e) { r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() }; }
+      let r = null;
+      const candidates = [l.site, ...ALTERNATE_SITES.filter((a) => String(l.company || '').includes(a.match)).map((a) => a.site)]
+        .filter(Boolean);
+      for (const c of candidates) {
+        try {
+          const got = await verifyAddress(c, l.company);
+          if (!r) r = got;
+          if (got.status === 'verified') { r = got; break; }
+          // a brand domain only counts when the page names the company
+          if (c !== l.site && got.named) { r = got; break; }
+        } catch (e) {
+          if (!r) r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() };
+        }
       }
-      if (r.status === 'verified') {
-        verified++;
-        await q`UPDATE leads SET email = ${r.email}, email_source_url = ${r.url}, email_source_title = ${r.title || ''},
-          email_read_at = now(), email_status = 'verified', email_reason = '', updated_at = now() WHERE id = ${l.id}`;
-      } else {
-        unpublished++;
-        await q`UPDATE leads SET email = '', email_source_url = '', email_source_title = '', email_read_at = now(),
-          email_status = 'not published', email_reason = ${r.reason || ''}, updated_at = now() WHERE id = ${l.id}`;
-      }
+      if (!r) r = { status: 'not published', reason: 'no official site recorded for this counterparty', readAt: new Date().toISOString() };
+      const route = r.status === 'verified' ? 'email' : (r.form ? 'form' : (r.phone ? 'phone' : 'none'));
+      const reason = r.status === 'verified' ? ''
+        : (route === 'none' ? (r.reason || 'no email, no form, no published number on its own pages')
+          : 'no mailbox published; reached by ' + route + ' on its own site');
+      if (r.status === 'verified') verified++; else unpublished++;
+      await q`UPDATE leads SET
+          email = ${r.status === 'verified' ? r.email : ''},
+          email_source_url = ${r.status === 'verified' ? r.url : ''},
+          email_source_title = ${r.status === 'verified' ? (r.title || '') : ''},
+          email_status = ${r.status === 'verified' ? 'verified' : 'not published'},
+          email_reason = ${reason},
+          email_read_at = now(),
+          form_url = ${r.form ? r.form.url : ''},
+          form_title = ${r.form ? (r.form.title || '') : ''},
+          form_action = ${r.form ? r.form.action : ''},
+          phone = ${r.phone ? r.phone.number : ''},
+          phone_url = ${r.phone ? r.phone.url : ''},
+          route = ${route},
+          updated_at = now()
+        WHERE id = ${l.id}`;
     }
     const addrVerified = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'verified'`;
     const addrNone = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'not published'`;
-    const addrTodo = await q`SELECT count(*)::int AS n FROM leads WHERE coalesce(email_status, '') = ''`;
+    const addrTodo = await q`SELECT count(*)::int AS n FROM leads WHERE coalesce(route, '') = ''`;
     log('forge', verified + ' address(es) verified this run, ' + unpublished + ' published none; ' +
       addrVerified[0].n + ' verified in total, ' + addrTodo[0].n + ' still to check.', verified);
 
@@ -226,9 +260,22 @@ export async function GET(request) {
     lines.push('LATE: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'none.'));
     lines.push('LETTERS: ' + (sentToday.length
       ? sentToday.length + ' sent from info@omega7th.com today (' + sentToday.slice(0, 3).map((s2) => s2.company).join(', ') + ')' + (sentToday.length > 3 ? ' and ' + (sentToday.length - 3) + ' more' : '')
-      : 'none sent yet today') + (readyToSend.length ? '; ' + readyToSend.length + ' queued for the next send.' : '.'));
+      : 'none sent yet today') + (readyToSend.length ? '; ' + readyToSend.length + ' ready to send.' : '.'));
     const needs = [];
     if (due[0].n) needs.push(due[0].n + ' payment(s) or credit(s) to settle');
+    const routes = await q`SELECT
+        count(*) FILTER (WHERE route = 'email')::int AS email_n,
+        count(*) FILTER (WHERE route = 'form')::int AS form_n,
+        count(*) FILTER (WHERE route = 'phone')::int AS phone_n,
+        count(*) FILTER (WHERE route = 'none')::int AS none_n,
+        count(*) FILTER (WHERE form_status = 'submitted')::int AS form_sent
+      FROM leads`;
+    const formsToday = await q`SELECT count(*)::int AS n FROM leads WHERE form_status = 'submitted' AND form_at >= date_trunc('day', now())`;
+    const contactedEmail = sentToday.length;
+    const contactedForm = formsToday[0].n;
+    const phoneOnly = routes[0].phone_n;
+    const unreachable = routes[0].none_n;
+    lines.push('CONTACTED: ' + contactedEmail + ' by email today, ' + contactedForm + ' by form, ' + phoneOnly + ' with only a published number to call, ' + unreachable + ' unreachable.');
     lines.push('ADDRESSES: ' + addrVerified[0].n + ' counterparties have an address published on their own site, with the URL recorded; ' +
       addrNone[0].n + ' publish none and stay uncontactable; ' + addrTodo[0].n + ' still to check.');
     lines.push('NEEDS YOU: ' + (needs.length ? needs.join(', ') + '. Nothing else is open.' :

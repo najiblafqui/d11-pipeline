@@ -1,0 +1,46 @@
+import { NextResponse } from 'next/server';
+import { sql } from '../../../lib/db';
+
+export const dynamic = 'force-dynamic';
+
+// The contact route: what a counterparty actually offers, and one submission per company, ever.
+// GET  ?key=...            -> every lead with its route (email / form / phone / none)
+// POST ?key=... {company}  -> record a form submission that was really made on their own site
+//      {company, blocked}  -> record that the form could not be used (captcha, login, phone check)
+
+async function allowed(key) {
+  const q = sql();
+  const rows = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
+  return rows.length && String(rows[0].value) === String(key);
+}
+
+export async function GET(req) {
+  const url = new URL(req.url);
+  if (!(await allowed(url.searchParams.get('key') || ''))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const q = sql();
+  const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason
+    FROM leads ORDER BY route NULLS LAST, company`;
+  return NextResponse.json({ count: rows.length, leads: rows });
+}
+
+export async function POST(req) {
+  const url = new URL(req.url);
+  if (!(await allowed(url.searchParams.get('key') || ''))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+  const body = await req.json().catch(() => ({}));
+  const company = String(body.company || '').trim();
+  if (!company) return NextResponse.json({ error: 'company required' }, { status: 400 });
+  const q = sql();
+  const rows = await q`SELECT id, company, form_status FROM leads WHERE company ILIKE ${'%' + company + '%'} ORDER BY created_at DESC LIMIT 1`;
+  if (!rows.length) return NextResponse.json({ error: 'lead not found' }, { status: 404 });
+  const l = rows[0];
+  if (l.form_status === 'submitted') {
+    return NextResponse.json({ refused: 'already submitted', company: l.company }, { status: 409 });
+  }
+  if (body.blocked) {
+    await q`UPDATE leads SET form_status = 'blocked', form_ref = ${String(body.blocked).slice(0, 240)}, form_at = now(), updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, status: 'blocked' });
+  }
+  const ref = String(body.reference || body.note || 'accepted, no reference shown').slice(0, 240);
+  await q`UPDATE leads SET form_status = 'submitted', form_ref = ${ref}, form_at = now(), updated_at = now() WHERE id = ${l.id}`;
+  return NextResponse.json({ ok: true, company: l.company, status: 'submitted', reference: ref });
+}

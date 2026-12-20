@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Nav from '../../components/Nav';
+import Office from '../../components/Office';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -20,6 +21,7 @@ export default function Command() {
   const [counts, setCounts] = useState(null);
   const [engine, setEngine] = useState(null);
   const [module, setModule] = useState('employees');
+  const [view, setView] = useState('office');
   const [records, setRecords] = useState(null);
   const [open, setOpen] = useState(null);
   const [err, setErr] = useState('');
@@ -74,22 +76,37 @@ export default function Command() {
         <Nav />
       </header>
 
-      <div className="tabs">
+      {view === 'office' ? (
+        <Office engine={engine} onOpen={(m) => { setModule(m); setView('records'); }} />
+      ) : null}
+
+      <div className="records-strip">
+        <span className="rs-label">{view === 'office' ? 'Records' : 'Back to office'}</span>
+        {view === 'office' ? null : (
+          <button onClick={() => setView('office')} className="on">The office</button>
+        )}
         {MODULES.map(([id, label]) => (
-          <button key={id} className={'tab' + (module === id ? ' on' : '')} onClick={() => setModule(id)}>
+          <button
+            key={id}
+            className={view === 'records' && module === id ? 'on' : ''}
+            onClick={() => { setView('records'); setModule(id); }}
+          >
             {label} <span className="muted">({countOf(id)})</span>
           </button>
         ))}
-        <button className={'tab' + (module === 'engine' ? ' on' : '')} onClick={() => { setModule('engine'); loadEngine(); }}>
+        <button
+          className={view === 'records' && module === 'engine' ? 'on' : ''}
+          onClick={() => { setView('records'); setModule('engine'); loadEngine(); }}
+        >
           Engine
         </button>
       </div>
 
       {err ? <div className="notice">Error: {err}</div> : null}
 
-      {module === 'engine' ? <Engine data={engine} /> : null}
+      {view === 'records' && module === 'engine' ? <Engine data={engine} /> : null}
 
-      {module !== 'engine' ? <div className="stats">
+      {view === 'records' && module !== 'engine' ? <div className="stats">
         {MODULES.map(([id, label]) => (
           <div className="stat" key={id}>
             <div className="k">{label}</div>
@@ -98,11 +115,11 @@ export default function Command() {
         ))}
       </div> : null}
 
-      {module !== 'engine' && records === null ? <p className="muted">Loading…</p> : null}
-      {module !== 'engine' && records && records.length === 0 ? <p className="muted">Nothing in this module yet.</p> : null}
+      {view === 'records' && module !== 'engine' && records === null ? <p className="muted">Loading…</p> : null}
+      {view === 'records' && module !== 'engine' && records && records.length === 0 ? <p className="muted">Nothing in this module yet.</p> : null}
 
       <div className="list">
-        {module !== 'engine' && (records || []).map((r) => (
+        {view === 'records' && module !== 'engine' && (records || []).map((r) => (
           <div className="row" key={r.id}>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div className="row-title">{r.title || r.external_id}</div>

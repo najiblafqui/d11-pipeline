@@ -6,6 +6,8 @@ import Office from '../../components/Office';
 import Brief from '../../components/Brief';
 import Letters from '../../components/Letters';
 import Addresses from '../../components/Addresses';
+import Editor from '../../components/Editor';
+import PartnerFiles from '../../components/PartnerFiles';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -28,6 +30,8 @@ export default function Command() {
   const [records, setRecords] = useState(null);
   const [open, setOpen] = useState(null);
   const [err, setErr] = useState('');
+  const [editing, setEditing] = useState(null); // {module, record|null}
+  const [history, setHistory] = useState({});
 
   const loadCounts = useCallback(async () => {
     try {
@@ -53,6 +57,14 @@ export default function Command() {
       const res = await fetch('/api/state', { cache: 'no-store' });
       const d = await res.json();
       if (res.ok) setEngine(d);
+    } catch (e) {}
+  }, []);
+
+  const loadHistory = useCallback(async (id) => {
+    try {
+      const res = await fetch('/api/cc?history=' + id, { cache: 'no-store' });
+      const d = await res.json();
+      setHistory((p) => ({ ...p, [id]: d.history || [] }));
     } catch (e) {}
   }, []);
 
@@ -89,6 +101,7 @@ export default function Command() {
 
       {view === 'office' ? <Letters letters={engine && engine.sentLetters} /> : null}
       {view === 'office' ? <Addresses leads={engine && engine.leads} /> : null}
+      {view === 'office' ? <PartnerFiles /> : null}
 
       <div className="records-strip">
         <span className="rs-label">{view === 'office' ? 'Records' : 'Back to office'}</span>
@@ -114,7 +127,22 @@ export default function Command() {
 
       {err ? <div className="notice">Error: {err}</div> : null}
 
+      {editing ? (
+        <Editor
+          module={editing.module}
+          record={editing.record}
+          onClose={() => setEditing(null)}
+          onSaved={() => { loadModule(module); loadCounts(); }}
+        />
+      ) : null}
+
       {view === 'records' && module === 'engine' ? <Engine data={engine} /> : null}
+
+      {view === 'records' && module !== 'engine' ? (
+        <div className="add-row">
+          <button className="btn gold" onClick={() => setEditing({ module, record: null })}>+ Add {(MODULES.find(([id]) => id === module) || [,'record'])[1]}</button>
+        </div>
+      ) : null}
 
       {view === 'records' && module !== 'engine' ? <div className="stats">
         {MODULES.map(([id, label]) => (
@@ -139,6 +167,17 @@ export default function Command() {
                 {r.module === 'employees' ? ' · engine: ' + ((r.data && r.data.runtime_provider) || 'not connected') : (r.subtitle ? ' · ' + r.subtitle : '')}
               </div>
               {open === r.id ? <pre className="draft">{JSON.stringify(r.data, null, 1)}</pre> : null}
+              {open === r.id && (history[r.id] || []).length ? (
+                <div className="hist">
+                  {(history[r.id] || []).map((h) => (
+                    <div className="hist-row" key={h.id}>
+                      <span className="gold-text">{h.action}</span> · {new Date(h.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      {h.changed && h.changed.length ? ' · changed: ' + h.changed.join(', ') : ''}
+                      <span className="muted"> · by {h.by_who}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
             <div className="finding-actions">
               {r.module === 'employees' ? (
@@ -146,7 +185,10 @@ export default function Command() {
                   {r.status === 'active' ? 'Set standby' : 'Activate'}
                 </button>
               ) : null}
-              <button className="btn small" onClick={() => setOpen(open === r.id ? null : r.id)}>
+              {module !== 'engine' ? (
+                <button className="btn small" onClick={() => setEditing({ module: r.module || module, record: r })}>Edit</button>
+              ) : null}
+              <button className="btn small" onClick={() => { const n = open === r.id ? null : r.id; setOpen(n); if (n) loadHistory(r.id); }}>
                 {open === r.id ? 'Less' : 'Details'}
               </button>
             </div>

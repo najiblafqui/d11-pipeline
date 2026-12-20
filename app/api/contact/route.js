@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql } from '../../../lib/db';
+import { FORM_NOTE } from '../../../lib/formnote';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +21,7 @@ export async function GET(req) {
   const q = sql();
   const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason
     FROM leads ORDER BY route NULLS LAST, company`;
-  return NextResponse.json({ count: rows.length, leads: rows });
+  return NextResponse.json({ count: rows.length, formNote: FORM_NOTE, leads: rows });
 }
 
 export async function POST(req) {

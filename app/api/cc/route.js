@@ -81,6 +81,21 @@ export async function POST(request) {
       return NextResponse.json({ record: rows[0], changed });
     }
 
+    // Put a record back the way it was before an edit, and keep that too.
+    if (b.restore) {
+      const cur = await q`SELECT id, module, title, subtitle, status, data FROM cc_records WHERE id = ${id}`;
+      if (!cur.length) return NextResponse.json({ error: 'not found' }, { status: 404 });
+      const h = await q`SELECT before FROM record_history WHERE record_id = ${id} AND action = 'edited' AND before IS NOT NULL ORDER BY at ASC LIMIT 1`;
+      if (!h.length) return NextResponse.json({ error: 'no earlier version stored' }, { status: 404 });
+      const was = h[0].before;
+      const rows = await q`UPDATE cc_records SET title = ${was.title}, subtitle = ${was.subtitle || ''},
+          status = ${was.status || cur[0].status}, data = ${JSON.stringify(was.data || {})}::jsonb
+        WHERE id = ${id} RETURNING id, module, title, subtitle, status, data`;
+      await q`INSERT INTO record_history (record_id, module, action, before, after, changed, by_who)
+        VALUES (${id}, ${cur[0].module}, 'restored', ${JSON.stringify(cur[0])}::jsonb, ${JSON.stringify(rows[0])}::jsonb, ${describeChange(cur[0], rows[0])}, 'Najib')`;
+      return NextResponse.json({ record: rows[0], restored: true });
+    }
+
     if (!id) return NextResponse.json({ error: 'id required' }, { status: 400 });
 
     if (b.status !== undefined) {

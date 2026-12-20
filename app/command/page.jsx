@@ -174,6 +174,12 @@ export default function Command() {
                       <span className="gold-text">{h.action}</span> · {new Date(h.at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                       {h.changed && h.changed.length ? ' · changed: ' + h.changed.join(', ') : ''}
                       <span className="muted"> · by {h.by_who}</span>
+                      {h.action === 'edited' ? (
+                        <button className="btn small" style={{ marginLeft: 8 }} onClick={async () => {
+                          await fetch('/api/cc', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: r.id, restore: true }) });
+                          loadModule(module); loadHistory(r.id);
+                        }}>Undo</button>
+                      ) : null}
                     </div>
                   ))}
                 </div>

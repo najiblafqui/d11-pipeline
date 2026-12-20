@@ -38,10 +38,10 @@ const WIRES = [
 // Same reading of an order as the API uses, so the room lights the seat that will actually run it.
 const planOf = (t) => {
   const x = String(t || '').toLowerCase();
-  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|where do we stand|pipeline)/.test(x)) return { kind: 'status', roleId: 'forge' };
-  if (/(letter|draft|write|lettre|ecris|ecrire|courrier|offer|offre)/.test(x)) return { kind: 'letter', roleId: 'meridian' };
-  if (/(brief|briefing|rapport du jour|daily)/.test(x)) return { kind: 'brief', roleId: 'atlas' };
-  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch|monitor)/.test(x)) return { kind: 'research', roleId: 'sage' };
+  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|where do we stand|pipeline|شحال|قداش|كم|وضع)/.test(x)) return { kind: 'status', roleId: 'forge' };
+  if (/(letter|draft|write|lettre|ecris|ecrire|courrier|offer|offre|بري|بريات|خطاب|كتب)/.test(x)) return { kind: 'letter', roleId: 'meridian' };
+  if (/(brief|briefing|rapport du jour|daily|بريف|تقرير)/.test(x)) return { kind: 'brief', roleId: 'atlas' };
+  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch|monitor|قلب|بحث|شوف|جيب)/.test(x)) return { kind: 'research', roleId: 'sage' };
   return { kind: 'unknown', roleId: 'atlas' };
 };
 

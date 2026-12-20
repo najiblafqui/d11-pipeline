@@ -24,10 +24,10 @@ function words(text) {
 
 function intentOf(text) {
   const t = String(text || '').toLowerCase();
-  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|where do we stand|pipeline)/.test(t)) return 'status';
-  if (/(letter|draft|write|lettre|ecris|ecrire|courrier|offer|offre)/.test(t)) return 'letter';
-  if (/(brief|briefing|rapport du jour|daily)/.test(t)) return 'brief';
-  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch|monitor)/.test(t)) return 'research';
+  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|where do we stand|pipeline|شحال|قداش|كم|وضع)/.test(t)) return 'status';
+  if (/(letter|draft|write|lettre|ecris|ecrire|courrier|offer|offre|بري|بريات|خطاب|كتب)/.test(t)) return 'letter';
+  if (/(brief|briefing|rapport du jour|daily|بريف|تقرير)/.test(t)) return 'brief';
+  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch|monitor|قلب|بحث|شوف|جيب)/.test(t)) return 'research';
   return 'unknown';
 }
 

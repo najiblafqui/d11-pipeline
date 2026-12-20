@@ -15,22 +15,22 @@ const moneyOf = (ledger) => {
 
 // Room map: x/y are percentages of the room floor. Sizes vary on purpose - this is a room, not a grid.
 const PLACE = {
-  atlas:    { x: 36, y: 1,  w: 28, head: true },
-  sage:     { x: 6,  y: 26, w: 20 },
-  forge:    { x: 32, y: 26, w: 20 },
-  meridian: { x: 58, y: 26, w: 20 },
-  ledger:   { x: 45, y: 56, w: 20 },
-  mnemos:   { x: 4,  y: 78, w: 20 },
-  vesta:    { x: 76, y: 78, w: 20 },
+  atlas:    { x: 36, y: 0,   w: 28, head: true },
+  sage:     { x: 6,  y: 140, w: 20 },
+  forge:    { x: 32, y: 140, w: 20 },
+  meridian: { x: 58, y: 140, w: 20 },
+  ledger:   { x: 45, y: 275, w: 20 },
+  mnemos:   { x: 4,  y: 395, w: 20 },
+  vesta:    { x: 76, y: 395, w: 20 },
 };
 
 // The floor lines follow the real order of work: research -> leads -> drafts -> money -> the brief.
 // Coordinates are pixels in the room's 1200x760 floor.
 const WIRES = [
-  { id: 'sage-forge', d: 'M312 253 L376 253', head: 'M376 247 L384 253 L376 259', hot: 'forge' },
-  { id: 'forge-meridian', d: 'M624 253 L688 253', head: 'M688 247 L696 253 L688 259', hot: 'meridian' },
-  { id: 'meridian-ledger', d: 'M750 348 L750 390 L700 390 L700 418', head: 'M694 418 L700 426 L706 418', hot: 'ledger' },
-  { id: 'ledger-atlas', d: 'M632 426 L632 165', head: 'M626 165 L632 157 L638 165', hot: 'atlas' },
+  { id: 'sage-forge', d: 'M312 190 L376 190', head: 'M376 184 L384 190 L376 196', hot: 'forge' },
+  { id: 'forge-meridian', d: 'M624 190 L688 190', head: 'M688 184 L696 190 L688 196', hot: 'meridian' },
+  { id: 'meridian-ledger', d: 'M750 250 L750 263 L700 263 L700 268', head: 'M694 268 L700 275 L706 268', hot: 'ledger' },
+  { id: 'ledger-atlas', d: 'M632 275 L632 120', head: 'M626 120 L632 112 L638 120', hot: 'atlas' },
 ];
 
 export default function Office({ engine, onOpen }) {
@@ -121,7 +121,7 @@ export default function Office({ engine, onOpen }) {
         </div>
 
         <div className="room-space">
-          <svg className="floor" viewBox="0 0 1200 760" preserveAspectRatio="none" aria-hidden="true">
+          <svg className="floor" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true">
             {WIRES.map((w) => {
               const dest = desks.find((d) => d.id === w.hot);
               const cls = 'wire' + (dest && dest.hot ? ' hot' : '');
@@ -138,7 +138,7 @@ export default function Office({ engine, onOpen }) {
             <button
               key={d.id}
               className={'seat' + (d.head ? ' seat-head' : '') + (d.hot ? ' hot' : '')}
-              style={{ left: d.x + '%', top: d.y + '%', width: d.w + '%' }}
+              style={{ left: d.x + '%', top: d.y + 'px', width: d.w + '%' }}
               onClick={() => onOpen(d.module)}
               title={'Open ' + d.role + ' records'}
             >

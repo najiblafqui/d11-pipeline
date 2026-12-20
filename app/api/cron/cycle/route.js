@@ -190,10 +190,12 @@ export async function GET(request) {
     if (due[0].n) needs.push(due[0].n + ' payment(s) or credit(s) to settle');
     lines.push('NEEDS YOU: ' + (needs.length ? needs.join(', ') + '. Nothing else is open.' :
       'none. No identity check, no payment or credit, no contract or signature with a new party is open.'));
-    const decision = three.length
-      ? 'Atlas sends ' + three[0] + ' first, then ' + three.slice(1).join(' and ') +
-        (rest ? '; the other ' + rest + ' wait until each has a verified address' : '') + '.'
-      : (late.length ? 'Atlas keeps ' + late[0].company + ' at the top until it moves.' : 'Atlas keeps the room running: research, qualify, draft, record.');
+    const decision = readyToSend.length
+      ? 'Atlas sends ' + readyToSend.slice(0, 3).map((r2) => r2.company).join(', ') + ' from info@omega7th.com today' +
+        (readyToSend.length > 3 ? ' and ' + (readyToSend.length - 3) + ' more' : '') + '.'
+      : (three.length
+        ? 'Atlas works ' + three.slice(0, 3).join(', ') + ' up to a verified address before anything else leaves; nothing else goes out today.'
+        : (late.length ? 'Atlas keeps ' + late[0].company + ' at the top until it moves.' : 'Atlas keeps the room running: research, qualify, draft, record.'));
     lines.push('DECISION OF THE DAY: ' + decision);
     const body = lines.join('\n');
     const ins = await q`INSERT INTO briefs (body) VALUES (${body}) RETURNING id`;

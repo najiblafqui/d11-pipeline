@@ -36,6 +36,12 @@ export async function POST(req) {
   if (l.form_status === 'submitted') {
     return NextResponse.json({ refused: 'already submitted', company: l.company }, { status: 409 });
   }
+  if (body.site) {
+    // A resolved official site, with the evidence that the page is the entity we hold.
+    await q`UPDATE leads SET site = ${String(body.site)}, route = '', email_status = '', form_status = '',
+        form_ref = '', form_at = NULL, email_reason = ${String(body.evidence || 'site resolved, to be checked')}, updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, status: 'site set', site: body.site });
+  }
   if (body.verified && body.verified.email && body.verified.url) {
     // A read that already happened today, put back with its own evidence (URL, page title, read date).
     const v = body.verified;

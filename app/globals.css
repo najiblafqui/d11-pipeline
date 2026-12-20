@@ -419,3 +419,55 @@ td.overdue { color: var(--late); }
   .command-input { font-size: 12px; }
   .command-state { font-size: 11px; }
 }
+
+/* ---- Narrow screens: no scaled drawing. A real vertical office, readable at arm's length. ---- */
+@media (max-width: 820px) {
+  html, body { overflow-x: hidden; }
+  .office { margin-top: 12px; }
+  .room { padding: 12px 12px 0; }
+  .room-space {
+    height: auto !important; display: flex; flex-direction: column; gap: 22px;
+    padding: 12px 0 22px 24px;
+  }
+  .room-space::before {
+    content: ''; position: absolute; left: 7px; top: 12px; bottom: 22px; width: 1px;
+    background: linear-gradient(180deg, transparent, var(--hair-strong) 4%, var(--hair-strong) 96%, transparent);
+  }
+  .floor { display: none !important; }
+  .seat {
+    position: relative !important; width: 100% !important; left: auto !important; top: auto !important;
+    display: flex; flex-direction: column;
+  }
+  .seat::before {
+    content: ''; position: absolute; left: -18px; top: 9px; width: 6px; height: 6px;
+    border-radius: 50%; background: var(--gold); opacity: .55;
+  }
+  .seat.hot::before { opacity: 1; box-shadow: 0 0 10px rgba(233,201,121,.8); }
+  .plate-role { font-size: 10px; letter-spacing: .22em; }
+  .plate-name { font-size: 30px !important; }
+  .seat-head .plate-name { font-size: 32px !important; }
+  .sheet { margin-top: 8px; padding: 10px 12px 12px; }
+  .sheet-big { font-size: 20px !important; }
+  .sheet-line { font-size: 13.5px !important; line-height: 1.5; opacity: .9; }
+  .desk-log { font-size: 10.5px; }
+  .desk-held { font-size: 11px; }
+  .threshold { display: none; }
+  .command { position: static !important; width: 100% !important; left: auto !important; top: auto !important; margin: 0 0 2px 0; }
+  .command-input { font-size: 16px !important; padding: 6px 0; }
+  .command-go { padding: 8px 12px; font-size: 10px; }
+  .command-state { font-size: 12px; }
+  .floor-counters { gap: 6px 16px; padding: 12px 2px 6px; }
+  .engraved { font-size: 9.5px; letter-spacing: .12em; }
+  .stats { grid-template-columns: 1fr 1fr; }
+  .row { flex-wrap: wrap; gap: 8px; }
+  .finding-actions { width: 100%; }
+  pre.draft, pre.brief { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .records-strip { gap: 6px 14px; }
+  .tabs { flex-wrap: wrap; }
+}
+@media (max-width: 360px) {
+  .plate-name { font-size: 26px !important; }
+  .seat-head .plate-name { font-size: 27px !important; }
+  .sheet-line { font-size: 12.5px !important; }
+  .command-input { font-size: 15px !important; }
+}

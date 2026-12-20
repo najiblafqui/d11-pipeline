@@ -10,6 +10,8 @@ const MODULES = [
   ['opportunities', 'Opportunities'],
   ['knowledge', 'Knowledge Base'],
   ['governance', 'Governance'],
+  ['departments', 'Departments'],
+  ['tasks', 'Tasks'],
 ];
 
 export default function Command() {
@@ -65,6 +67,15 @@ export default function Command() {
       </div>
 
       {err ? <div className="notice">Error: {err}</div> : null}
+
+      <div className="stats">
+        {MODULES.map(([id, label]) => (
+          <div className="stat" key={id}>
+            <div className="k">{label}</div>
+            <div className="v">{countOf(id)}</div>
+          </div>
+        ))}
+      </div>
 
       {records === null ? <p className="muted">Loading…</p> : null}
       {records && records.length === 0 ? <p className="muted">Nothing in this module yet.</p> : null}

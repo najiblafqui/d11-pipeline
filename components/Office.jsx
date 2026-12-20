@@ -137,6 +137,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
         id: 'meridian', name: 'Meridian', role: 'Marketing', module: 'opportunities',
         big: fmt(drafts.length),
         line: drafts[0] ? waiting + ' waiting · ' + drafts[0].title.slice(0, 42) : 'No draft stored yet',
+        held: waiting ? 'Held: your approval to send' : null,
         hot: fresh(drafts[0] && drafts[0].createdAt),
       },
       {
@@ -252,7 +253,9 @@ export default function Office({ engine, onOpen, onRefresh }) {
                     </span>
                   );
                 })()}
-                {answer && answer.roleId === d.id && answer.held ? <span className="desk-held">{answer.held}</span> : null}
+                {(answer && answer.roleId === d.id && answer.held) || d.held ? (
+                  <span className="desk-held">{answer && answer.roleId === d.id && answer.held ? answer.held : d.held}</span>
+                ) : null}
               </span>
             </button>
           ))}

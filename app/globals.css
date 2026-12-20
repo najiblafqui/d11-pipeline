@@ -295,7 +295,7 @@ td.overdue { color: var(--late); }
   border-bottom: 1px solid var(--hair); padding-bottom: 10px;
 }
 .room-note { letter-spacing: .12em; text-transform: none; font-size: 11px; color: var(--sand-dim); opacity: .8; }
-.room-space { position: relative; height: 640px; margin-top: 8px; }
+.room-space { position: relative; height: 760px; margin-top: 8px; }
 .floor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .wire { stroke: rgba(201,162,39,.22); stroke-width: 1; fill: none; }
 .wire.hot { stroke: rgba(233,201,121,.85); }

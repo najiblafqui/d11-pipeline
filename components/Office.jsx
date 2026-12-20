@@ -15,14 +15,23 @@ const moneyOf = (ledger) => {
 
 // Room map: x/y are percentages of the room floor. Sizes vary on purpose - this is a room, not a grid.
 const PLACE = {
-  atlas:    { x: 36, y: 3,  w: 28, head: true },
-  sage:     { x: 3,  y: 24, w: 23 },
-  forge:    { x: 26, y: 33, w: 23 },
-  meridian: { x: 51, y: 25, w: 23 },
-  ledger:   { x: 74, y: 36, w: 23 },
-  mnemos:   { x: 5,  y: 62, w: 23 },
-  vesta:    { x: 72, y: 63, w: 23 },
+  atlas:    { x: 36, y: 1,  w: 28, head: true },
+  sage:     { x: 6,  y: 26, w: 20 },
+  forge:    { x: 32, y: 26, w: 20 },
+  meridian: { x: 58, y: 26, w: 20 },
+  ledger:   { x: 45, y: 56, w: 20 },
+  mnemos:   { x: 4,  y: 78, w: 20 },
+  vesta:    { x: 76, y: 78, w: 20 },
 };
+
+// The floor lines follow the real order of work: research -> leads -> drafts -> money -> the brief.
+// Coordinates are pixels in the room's 1200x760 floor.
+const WIRES = [
+  { id: 'sage-forge', d: 'M312 253 L376 253', head: 'M376 247 L384 253 L376 259', hot: 'forge' },
+  { id: 'forge-meridian', d: 'M624 253 L688 253', head: 'M688 247 L696 253 L688 259', hot: 'meridian' },
+  { id: 'meridian-ledger', d: 'M750 348 L750 390 L700 390 L700 418', head: 'M694 418 L700 426 L706 418', hot: 'ledger' },
+  { id: 'ledger-atlas', d: 'M632 426 L632 165', head: 'M626 165 L632 157 L638 165', hot: 'atlas' },
+];
 
 export default function Office({ engine, onOpen }) {
   const e = engine || {};
@@ -93,30 +102,6 @@ export default function Office({ engine, onOpen }) {
     return list.map((d) => ({ ...d, ...PLACE[d.id] }));
   }, [findings, leads, drafts, ledger, notes, hr, briefs, tasks]);
 
-  // Anchor of each desk on the floor, in the SVG's 1200x640 space.
-  const anchor = (d) => [((d.x + d.w / 2) / 100) * 1200, ((d.y + 11) / 100) * 640];
-  const at = (id) => anchor(desks.find((d) => d.id === id));
-  const byId = (id) => desks.find((d) => d.id === id);
-
-  const segments = useMemo(() => {
-    // The order of work: research -> leads -> drafts -> money -> brief.
-    const pairs = [
-      ['sage', 'forge'],
-      ['forge', 'meridian'],
-      ['meridian', 'ledger'],
-      ['ledger', 'atlas'],
-      ['mnemos', 'forge', true],
-      ['vesta', 'atlas', true],
-    ];
-    return pairs.map(([from, to, thin]) => {
-      const a = at(from);
-      const b = at(to);
-      const dest = byId(to);
-      return { from, to, a, b, thin: !!thin, bright: !!(dest && dest.hot) };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desks]);
-
   const counters = [
     ['Findings', findings.length],
     ['Leads', leads.length],
@@ -127,14 +112,6 @@ export default function Office({ engine, onOpen }) {
     ['Briefs', briefs.length],
   ];
 
-  const chevron = (a, b) => {
-    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]);
-    const len = 12;
-    const p1 = [b[0] - len * Math.cos(ang - 0.4), b[1] - len * Math.sin(ang - 0.4)];
-    const p2 = [b[0] - len * Math.cos(ang + 0.4), b[1] - len * Math.sin(ang + 0.4)];
-    return `M${p1[0].toFixed(1)} ${p1[1].toFixed(1)} L${b[0].toFixed(1)} ${b[1].toFixed(1)} L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  };
-
   return (
     <section className="office">
       <div className="room">
@@ -144,17 +121,17 @@ export default function Office({ engine, onOpen }) {
         </div>
 
         <div className="room-space">
-          <svg className="floor" viewBox="0 0 1200 640" preserveAspectRatio="none" aria-hidden="true">
-            {segments.map((s) => (
-              <g key={s.from + s.to}>
-                <path
-                  d={`M${s.a[0].toFixed(1)} ${s.a[1].toFixed(1)} L${s.b[0].toFixed(1)} ${s.b[1].toFixed(1)}`}
-                  className={'wire' + (s.bright ? ' hot' : '') + (s.thin ? ' thin' : '')}
-                  vectorEffect="non-scaling-stroke"
-                />
-                <path d={chevron(s.a, s.b)} className={'wire head' + (s.bright ? ' hot' : '')} vectorEffect="non-scaling-stroke" fill="none" />
-              </g>
-            ))}
+          <svg className="floor" viewBox="0 0 1200 760" preserveAspectRatio="none" aria-hidden="true">
+            {WIRES.map((w) => {
+              const dest = desks.find((d) => d.id === w.hot);
+              const cls = 'wire' + (dest && dest.hot ? ' hot' : '');
+              return (
+                <g key={w.id}>
+                  <path d={w.d} className={cls} vectorEffect="non-scaling-stroke" />
+                  <path d={w.head} className={cls + ' head'} vectorEffect="non-scaling-stroke" fill="none" />
+                </g>
+              );
+            })}
           </svg>
 
           {desks.map((d) => (

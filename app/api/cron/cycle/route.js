@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { sql, ensureDb } from '../../../../lib/db';
 import { collectSources } from '../../../../lib/research';
 import { COUNTERPARTY_SOURCES } from '../../../../lib/sources';
+import { verifyAddress } from '../../../../lib/address';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -17,6 +18,11 @@ const fr = (d) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', mont
 
 async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_source_url text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_source_title text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_read_at timestamptz`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_status text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_reason text DEFAULT ''`;
   await q`CREATE TABLE IF NOT EXISTS sent_letters (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     lead_id uuid,
@@ -115,6 +121,30 @@ export async function GET(request) {
     }
     log('forge', moved + ' prospect(s) remis en mouvement, ' + escalated + ' en retard escalade(s) en tete du brief.', moved + escalated);
 
+    // 2b. VERIFY - does the counterparty publish an address on its own domain? Keep the URL.
+    let verified = 0, unpublished = 0;
+    const toCheck = await q`SELECT id, company, source_url FROM leads
+      WHERE coalesce(email_status, '') = '' AND coalesce(source_url, '') <> '' ORDER BY created_at DESC LIMIT 5`;
+    for (const l of toCheck) {
+      if (Date.now() - started > 34000) break;
+      let r;
+      try { r = await verifyAddress(l.source_url); } catch (e) { r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() }; }
+      if (r.status === 'verified') {
+        verified++;
+        await q`UPDATE leads SET email = ${r.email}, email_source_url = ${r.url}, email_source_title = ${r.title || ''},
+          email_read_at = now(), email_status = 'verified', email_reason = '', updated_at = now() WHERE id = ${l.id}`;
+      } else {
+        unpublished++;
+        await q`UPDATE leads SET email = '', email_source_url = '', email_source_title = '', email_read_at = now(),
+          email_status = 'not published', email_reason = ${r.reason || ''}, updated_at = now() WHERE id = ${l.id}`;
+      }
+    }
+    const addrVerified = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'verified'`;
+    const addrNone = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'not published'`;
+    const addrTodo = await q`SELECT count(*)::int AS n FROM leads WHERE coalesce(email_status, '') = ''`;
+    log('forge', verified + ' address(es) verified this run, ' + unpublished + ' published none; ' +
+      addrVerified[0].n + ' verified in total, ' + addrTodo[0].n + ' still to check.', verified);
+
     // 3. MERIDIAN - a draft for every lead that has none
     const bare = await q`SELECT l.* FROM leads l WHERE NOT EXISTS (SELECT 1 FROM drafts d WHERE d.lead_id = l.id)
       ORDER BY l.created_at DESC LIMIT 6`;
@@ -127,7 +157,7 @@ export async function GET(request) {
     // Letters go out from info@omega7th.com without waiting for him, but only to a verified official address.
     const readyToSend = await q`SELECT d.id AS draft_id, l.id AS lead_id, l.company, l.email
       FROM drafts d JOIN leads l ON l.id = d.lead_id
-      WHERE d.status = 'draft' AND coalesce(l.email, '') <> ''
+      WHERE d.status = 'draft' AND coalesce(l.email, '') <> '' AND l.email_status = 'verified'
         AND NOT EXISTS (SELECT 1 FROM sent_letters s WHERE s.lead_id = l.id)`;
     for (const d of readyToSend) await q`UPDATE drafts SET status = 'queued' WHERE id = ${d.draft_id}`;
     const sentToday = await q`SELECT company, email, sent_at, message_id FROM sent_letters
@@ -180,6 +210,8 @@ export async function GET(request) {
       : 'none sent yet today') + (readyToSend.length ? '; ' + readyToSend.length + ' queued for the next send.' : '.'));
     const needs = [];
     if (due[0].n) needs.push(due[0].n + ' payment(s) or credit(s) to settle');
+    lines.push('ADDRESSES: ' + addrVerified[0].n + ' counterparties have an address published on their own site, with the URL recorded; ' +
+      addrNone[0].n + ' publish none and stay uncontactable; ' + addrTodo[0].n + ' still to check.');
     lines.push('NEEDS YOU: ' + (needs.length ? needs.join(', ') + '. Nothing else is open.' :
       'none. No identity check, no payment or credit, no contract or signature with a new party is open.'));
     const decision = readyToSend.length

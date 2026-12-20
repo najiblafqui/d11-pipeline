@@ -300,7 +300,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
                 <span className="sheet-big">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.big : d.big}</span>
                 <span className="sheet-line">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.line : d.line}</span>
                 {(() => {
-                  const last = log.find((o) => o.roleId === d.id);
+                  const last = log.find((o) => o.roleId === d.id && o.status !== 'refused');
                   if (!last) return null;
                   return (
                     <span className="desk-log">

@@ -127,21 +127,44 @@ export async function GET(request) {
     const due = await q`SELECT count(*)::int AS n FROM ledger WHERE status <> 'paid' AND due_date IS NOT NULL AND due_date < ${today}`;
     log('ledger', led[0].n + ' ligne(s) ouverte(s), ' + Number(led[0].total).toFixed(0) + ' au total, ' + due[0].n + ' en retard. Rien est comptabilise sans ta validation.', led[0].n);
 
-    // 5. ATLAS - the brief he reads first
-    const topFindings = await q`SELECT title, org FROM findings ORDER BY created_at DESC LIMIT 3`;
+    // 5. ATLAS - the brief he reads first, in Darija
+    const topFindings = await q`SELECT title FROM findings ORDER BY created_at DESC LIMIT 3`;
     const held = await q`SELECT count(*)::int AS n FROM drafts WHERE status NOT IN ('sent','approved')`;
+    const ready = await q`SELECT l.company, l.stage, l.contact, l.source_url, l.notes,
+        (SELECT count(*)::int FROM findings f WHERE lower(f.org) = lower(l.company)) AS finds
+      FROM leads l WHERE EXISTS (SELECT 1 FROM drafts d WHERE d.lead_id = l.id AND d.status NOT IN ('sent','approved'))`;
+    const stageWeight = (st) => {
+      const x = String(st || '').toLowerCase();
+      if (/negocia|closing|sign/.test(x)) return 5;
+      if (/proposal|offer|devis/.test(x)) return 4;
+      if (/meeting|call|contact|rdv/.test(x)) return 3;
+      if (/qualif/.test(x)) return 2;
+      return 1;
+    };
+    const ranked = ready.map((l) => ({
+      company: l.company,
+      score: stageWeight(l.stage) * 2 + (l.contact ? 4 : 0) + (l.source_url ? 3 : 0) +
+        Math.min(Number(l.finds) || 0, 3) + (String(l.notes || '').length > 20 ? 1 : 0),
+    })).sort((a, b) => b.score - a.score);
+    const three = ranked.slice(0, 3).map((r) => r.company);
+    const rest = Math.max(0, ranked.length - 3);
+
+    const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+    const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
+    const now = new Date();
     const lines = [];
-    lines.push('D11 - brief du ' + new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+    lines.push('D11 — بريف نهار ' + WD[now.getDay()] + ' ' + now.getDate() + ' ' + MO[now.getMonth()]);
     lines.push('');
-    lines.push('TROUVE : ' + newFindings + ' nouveau(x) signal(aux) sur ' + feedsOk + ' source(s), ' + scannedAll + ' items lus.' +
+    lines.push('لقينا: ' + newFindings + ' إشارة جديدة من ' + feedsOk + ' مصادر، قرىنا ' + scannedAll + ' خبر.' +
       (topFindings.length ? ' ' + topFindings.map((f) => f.title.slice(0, 80)).join(' | ') : ''));
-    lines.push('BOUGE : ' + moved + ' prospect(s) remis en mouvement, ' + newLeads + ' nouveau(x) prospect(s), ' + escalated + ' escalade(s).');
-    lines.push('EN RETARD : ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'aucun.'));
-    lines.push('EN ATTENTE DE TOI : ' + held[0].n + ' lettre(s) a approuver avant envoi' + (due[0].n ? ', ' + due[0].n + ' ligne(s) a regler' : '') + '.');
+    lines.push('تحرك: ' + moved + ' ملف تحرك، ' + newLeads + ' ملف جديد، ' + escalated + ' تأخر.');
+    lines.push('متأخر: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join('، ') : 'ما كاين حتى ملف متأخر.'));
+    lines.push('كيتسناك: ' + (three.length ? three.join('، ') : 'حتى شي برية') + ' واجدين للمصادقة' +
+      (rest ? '، و' + rest + ' آخرين واجدين من بعدهم' : '') + '.');
     const decision = held[0].n
-      ? 'Approuver ' + held[0].n + ' lettre(s) en attente : rien ne part sans ton accord.'
-      : (late.length ? 'Trancher sur ' + late[0].company + ', en retard depuis le ' + isoDay(late[0].next_date) + '.' : 'Rien ne bloque aujourd hui.');
-    lines.push('LA DECISION DU JOUR : ' + decision);
+      ? 'صادق على ' + (three[0] || 'البرية') + ' باش نبداو، حتى شي حاجة ما كتخرج بلا موافقتك.'
+      : (late.length ? 'قرر ف ' + late[0].company + ' اللي متأخر من ' + isoDay(late[0].next_date) + '.' : 'ما كاين حتى شي حاجة كتحبس اليوم.');
+    lines.push('قرار اليوم: ' + decision);
     const body = lines.join('\n');
     const ins = await q`INSERT INTO briefs (body) VALUES (${body}) RETURNING id`;
     log('atlas', 'Brief ecrit: ' + newFindings + ' signaux, ' + moved + ' mouvements, ' + late.length + ' retards, ' + held[0].n + ' pieces en attente.', null);

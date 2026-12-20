@@ -45,7 +45,7 @@ const planOf = (t) => {
   return { kind: 'unknown', roleId: 'atlas' };
 };
 
-const EXAMPLES = 'Try: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI';
+const EXAMPLES = 'جرب: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI';
 
 const clock = (iso) => {
   if (!iso) return '';
@@ -76,7 +76,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
     const order = text.trim();
     if (running) return;
     if (!order) {
-      setErr('Type an order first. ' + EXAMPLES);
+      setErr('كتب الأمر أولا. ' + EXAMPLES);
       return;
     }
     setErr('');
@@ -96,7 +96,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
     if (plan.kind === 'unknown') {
       setAnswer({
         ok: false, roleId: plan.roleId, intent: 'unknown', sheet: { big: '0', line: 'order not understood' },
-        result: 'Atlas did not understand "' + order + '". ' + EXAMPLES,
+        result: 'أطلس ما فهمش الأمر: "' + order + '". ' + EXAMPLES,
       });
       setRunning(null);
       try {
@@ -252,7 +252,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
                 </span>
               ) : null}
               {!running && !answer && !err ? (
-                <span className="command-hint">Atlas reads the order, hands it to the seat that owns it, and the result lands on that desk.</span>
+                <span className="command-hint">أطلس كيقرا الأمر و كيعطيه للديسك اللي كيملكو، و النتيجة كتطيح على داك الديسك.</span>
               ) : null}
             </div>
           </div>

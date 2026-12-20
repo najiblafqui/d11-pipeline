@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql, ensureDb } from '../../../lib/db';
 import { collect, SEED_TARGETS } from '../../../lib/research';
+import { pickLead } from '../../../lib/match';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -60,7 +61,7 @@ async function runResearch(q, text) {
   if (!keywords.length || !substance.length) {
     return {
       ok: false,
-      result: 'Sage needs a subject to search. Say what to look for and where, for example: search for hotel developers in Casablanca.',
+      result: 'ساج محتاج موضوع يقلب عليه. قول شنو نقلب و فين. مثال: search for hotel developers in Casablanca',
       sheet: { big: '0', line: 'order refused: no subject to search' },
     };
   }
@@ -138,11 +139,13 @@ async function runBrief(q) {
 
 async function runLetter(q, text) {
   const rows = await q`SELECT * FROM leads ORDER BY created_at DESC LIMIT 200`;
-  const t = String(text).toLowerCase();
-  const lead = rows.find((l) => t.includes(String(l.company || '').toLowerCase().slice(0, 6))) ||
-    rows.find((l) => String(l.company || '').toLowerCase().split(/\s+/).some((w) => w.length > 3 && t.includes(w)));
+  const lead = pickLead(rows, text);
   if (!lead) {
-    return { ok: false, result: 'Meridian has no counterparty by that name in the pipeline. Name one that is already a lead, or run a research order first.', sheet: { big: '0', line: 'no counterparty matched in the pipeline' } };
+    return {
+      ok: false,
+      result: 'ميريديان ما لقى حتى شركة بهاد الاسم فالبايبلاين. سمي وحدة كاينة، ولا دير بحث قبل. مثال: write the letter for CGI',
+      sheet: { big: '0', line: 'ما لقى حتى شركة بهاد الاسم' },
+    };
   }
   const body = ['Bonjour,', '',
     'D11 Group travaille entre le Maroc et le Golfe : nous mettons en relation des programmes immobiliers marocains avec des acheteurs et des investisseurs de la region. Nous ne sommes ni promoteur ni intermediaire financier.',
@@ -153,9 +156,9 @@ async function runLetter(q, text) {
     VALUES ('marketing', ${lead.id}, 'letter', 'fr', ${'Lettre - ' + lead.company}, ${body}, 'draft') RETURNING id`;
   return {
     ok: true,
-    result: 'Letter for ' + lead.company + ' drafted and stored. It is not sent: sending goes from info@omega7th.com and needs your approval first.',
-    sheet: { big: '1 draft', line: 'letter for ' + lead.company + ' waiting for your approval' },
-    held: 'Needs your approval to send from info@omega7th.com',
+    result: 'البرية ل ' + lead.company + ' تكتبات و تسجلت. ما تصيفطتش: الصيفط كيخرج من info@omega7th.com و كيتسناك موافقتك.',
+    sheet: { big: '1 برية', line: 'برية ل ' + lead.company + ' كتسنى موافقتك' },
+    held: 'كتسناك الموافقة باش تصيفط من info@omega7th.com',
     detail: { draftId: ins[0].id, company: lead.company },
   };
 }
@@ -181,7 +184,7 @@ export async function POST(request) {
     else if (intent === 'status') out = await runStatus(q);
     else if (intent === 'brief') out = await runBrief(q);
     else if (intent === 'letter') out = await runLetter(q, text);
-    else out = { ok: false, result: 'Atlas did not understand "' + text + '". Try: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI.', sheet: { big: '0', line: 'order not understood' } };
+    else out = { ok: false, result: 'أطلس ما فهمش الأمر: "' + text + '". جرب: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI', sheet: { big: '0', line: 'الأمر ما اتفهمش' } };
 
     const status = out.ok ? 'done' : 'refused';
     await q`UPDATE orders SET status = ${status}, result = ${out.result}, detail = ${JSON.stringify(out.detail || {})}::jsonb, finished_at = now() WHERE id = ${orderId}`;

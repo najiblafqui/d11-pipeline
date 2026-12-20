@@ -4,8 +4,8 @@ export default function Brief({ brief, cycle }) {
   if (!brief) {
     return (
       <section className="brief brief-empty">
-        <div className="brief-head"><span>LE BRIEF DU JOUR</span><span className="brief-date">pas encore ecrit</span></div>
-        <p className="brief-none">Atlas ecrit le brief a la fin de la ronde du matin. Rien n a encore tourne aujourd hui.</p>
+        <div className="brief-head"><span>بريف الصباح</span><span className="brief-date">مازال ما تكتب</span></div>
+        <p className="brief-none" dir="rtl">أطلس كيكتب البريف فآخر روندة الصباح. اليوم مازال ما دارت حتى روندة.</p>
       </section>
     );
   }
@@ -15,10 +15,10 @@ export default function Brief({ brief, cycle }) {
   return (
     <section className="brief">
       <div className="brief-head">
-        <span>LE BRIEF DU JOUR</span>
-        <span className="brief-date">{date}{time ? ' · ronde de ' + time : ''}</span>
+        <span>بريف الصباح</span>
+        <span className="brief-date">{date}{time ? ' · روندة ' + time : ''}</span>
       </div>
-      <pre className="brief-body">{brief.body}</pre>
+      <pre className="brief-body" dir="auto">{brief.body}</pre>
     </section>
   );
 }

@@ -32,7 +32,7 @@ export default function Office({ engine, onOpen }) {
     return [
       {
         id: 'atlas', name: 'Atlas', role: 'Chief of Staff', module: 'tasks', seat: 'head',
-        big: openTasks ? openTasks + ' open' : 'idle',
+        big: openTasks ? openTasks + (openTasks === 1 ? ' open task' : ' open tasks') : 'idle',
         line: briefs[0] ? 'Brief of ' + day(briefs[0].createdAt) + ' · ' + (e.tasks || []).length + ' tasks on the board' : 'No brief stored yet',
       },
       {

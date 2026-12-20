@@ -32,7 +32,7 @@ const WIRES = [
   { id: 'meridian-ledger', d: 'M684 258 L684 272 L540 272 L540 278', head: 'M534 278 L540 285 L546 278', hot: 'ledger' },
   { id: 'mnemos-line', d: 'M744 330 L684 330 L684 272', head: '', hot: 'mnemos' },
   { id: 'vesta-atlas', d: 'M252 62 L424 62', head: 'M424 56 L432 62 L424 68', hot: 'vesta' },
-  { id: 'ledger-atlas', d: 'M576 335 L1160 335 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
+  { id: 'ledger-atlas', d: 'M450 400 L450 452 L1160 452 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
 ];
 
 export default function Office({ engine, onOpen }) {

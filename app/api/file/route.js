@@ -29,6 +29,9 @@ export async function POST(request) {
     await ensureDb();
     const q = sql();
     await ensure(q);
+    const key = new URL(request.url).searchParams.get('key') || '';
+    const k = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
+    if (!k.length || String(k[0].value) !== key) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     const leads = await q`SELECT * FROM leads ORDER BY company`;
     const findings = await q`SELECT id, title, org, summary, source_url, source_name, published_at FROM findings ORDER BY created_at DESC LIMIT 500`;
     let n = 0;

@@ -149,22 +149,21 @@ export async function GET(request) {
     const three = ranked.slice(0, 3).map((r) => r.company);
     const rest = Math.max(0, ranked.length - 3);
 
-    const WD = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-    const MO = ['يناير', 'فبراير', 'مارس', 'أبريل', 'ماي', 'يونيو', 'يوليوز', 'غشت', 'شتنبر', 'أكتوبر', 'نونبر', 'دجنبر'];
     const now = new Date();
+    const dayName = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
     const lines = [];
-    lines.push('D11 — بريف نهار ' + WD[now.getDay()] + ' ' + now.getDate() + ' ' + MO[now.getMonth()]);
+    lines.push('D11 - brief, ' + dayName);
     lines.push('');
-    lines.push('لقينا: ' + newFindings + ' إشارة جديدة من ' + feedsOk + ' مصادر، قرىنا ' + scannedAll + ' خبر.' +
+    lines.push('FOUND: ' + newFindings + ' new signal(s) from ' + feedsOk + ' source(s), ' + scannedAll + ' items read.' +
       (topFindings.length ? ' ' + topFindings.map((f) => f.title.slice(0, 80)).join(' | ') : ''));
-    lines.push('تحرك: ' + moved + ' ملف تحرك، ' + newLeads + ' ملف جديد، ' + escalated + ' تأخر.');
-    lines.push('متأخر: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join('، ') : 'ما كاين حتى ملف متأخر.'));
-    lines.push('كيتسناك: ' + (three.length ? three.join('، ') : 'حتى شي برية') + ' واجدين للمصادقة' +
-      (rest ? '، و' + rest + ' آخرين واجدين من بعدهم' : '') + '.');
+    lines.push('MOVED: ' + moved + ' file(s) moved forward, ' + newLeads + ' new file(s), ' + escalated + ' escalated.');
+    lines.push('LATE: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'none.'));
+    lines.push('WAITING ON YOU: ' + (three.length ? three.join(', ') : 'nothing') + ' ready to approve' +
+      (rest ? ', and ' + rest + ' more ready behind them' : '') + '.');
     const decision = held[0].n
-      ? 'صادق على ' + (three[0] || 'البرية') + ' باش نبداو، حتى شي حاجة ما كتخرج بلا موافقتك.'
-      : (late.length ? 'قرر ف ' + late[0].company + ' اللي متأخر من ' + isoDay(late[0].next_date) + '.' : 'ما كاين حتى شي حاجة كتحبس اليوم.');
-    lines.push('قرار اليوم: ' + decision);
+      ? 'Approve ' + (three[0] || 'the first letter') + ' so the day starts: nothing leaves without your word.'
+      : (late.length ? 'Decide on ' + late[0].company + ', late since ' + isoDay(late[0].next_date) + '.' : 'Nothing is blocked today.');
+    lines.push('DECISION OF THE DAY: ' + decision);
     const body = lines.join('\n');
     const ins = await q`INSERT INTO briefs (body) VALUES (${body}) RETURNING id`;
     log('atlas', 'Brief ecrit: ' + newFindings + ' signaux, ' + moved + ' mouvements, ' + late.length + ' retards, ' + held[0].n + ' pieces en attente.', null);

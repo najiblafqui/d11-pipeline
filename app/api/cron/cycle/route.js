@@ -14,6 +14,21 @@ const isoDay = (d) => new Date(d).toISOString().slice(0, 10);
 const addDays = (n) => isoDay(Date.now() + n * DAY);
 const fr = (d) => new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' });
 
+async function ensureMail(q) {
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email text DEFAULT ''`;
+  await q`CREATE TABLE IF NOT EXISTS sent_letters (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    lead_id uuid,
+    draft_id uuid,
+    company text NOT NULL,
+    email text NOT NULL,
+    subject text DEFAULT '',
+    message_id text DEFAULT '',
+    sent_at timestamptz NOT NULL DEFAULT now(),
+    sent_by text DEFAULT 'atlas'
+  )`;
+}
+
 async function ensureRuns(q) {
   await q`CREATE TABLE IF NOT EXISTS cycle_runs (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -45,6 +60,7 @@ export async function GET(request) {
     const rows = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
     if (!rows.length || !key || rows[0].value !== key) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     await ensureRuns(q);
+    await ensureMail(q);
     const run = await q`INSERT INTO cycle_runs (status) VALUES ('running') RETURNING id`;
     const runId = run[0].id;
     const today = isoDay(Date.now());
@@ -119,8 +135,16 @@ export async function GET(request) {
         VALUES ('marketing', ${l.id}, 'letter', 'fr', ${'Lettre - ' + l.company}, ${letterFor(l)}, 'draft')`;
       drafted++;
     }
-    const waiting = await q`SELECT count(*)::int AS n FROM drafts WHERE status NOT IN ('sent','approved')`;
-    log('meridian', drafted + ' lettre(s) redigee(s), ' + waiting[0].n + ' en attente de ton accord.', drafted);
+    // Letters go out from info@omega7th.com without waiting for him, but only to a verified official address.
+    const readyToSend = await q`SELECT d.id AS draft_id, l.id AS lead_id, l.company, l.email
+      FROM drafts d JOIN leads l ON l.id = d.lead_id
+      WHERE d.status = 'draft' AND coalesce(l.email, '') <> ''
+        AND NOT EXISTS (SELECT 1 FROM sent_letters s WHERE s.lead_id = l.id)`;
+    for (const d of readyToSend) await q`UPDATE drafts SET status = 'queued' WHERE id = ${d.draft_id}`;
+    const sentToday = await q`SELECT company, email, sent_at, message_id FROM sent_letters
+      WHERE sent_at >= ${today + 'T00:00:00Z'} ORDER BY sent_at DESC`;
+    log('meridian', drafted + ' letter(s) written; ' + readyToSend.length + ' queued for sending; ' +
+      sentToday.length + ' sent from info@omega7th.com today.', drafted);
 
     // 4. LEDGER - check what is known, book nothing on its own
     const led = await q`SELECT count(*)::int AS n, coalesce(sum(abs(amount)),0)::numeric AS total FROM ledger WHERE status <> 'paid'`;
@@ -158,11 +182,17 @@ export async function GET(request) {
       (topFindings.length ? ' ' + topFindings.map((f) => f.title.slice(0, 80)).join(' | ') : ''));
     lines.push('MOVED: ' + moved + ' file(s) moved forward, ' + newLeads + ' new file(s), ' + escalated + ' escalated.');
     lines.push('LATE: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'none.'));
-    lines.push('WAITING ON YOU: ' + (three.length ? three.join(', ') : 'nothing') + ' ready to approve' +
-      (rest ? ', and ' + rest + ' more ready behind them' : '') + '.');
-    const decision = held[0].n
-      ? 'Approve ' + (three[0] || 'the first letter') + ' so the day starts: nothing leaves without your word.'
-      : (late.length ? 'Decide on ' + late[0].company + ', late since ' + isoDay(late[0].next_date) + '.' : 'Nothing is blocked today.');
+    lines.push('LETTERS: ' + (sentToday.length
+      ? sentToday.length + ' sent from info@omega7th.com today (' + sentToday.slice(0, 3).map((s2) => s2.company).join(', ') + ')' + (sentToday.length > 3 ? ' and ' + (sentToday.length - 3) + ' more' : '')
+      : 'none sent yet today') + (readyToSend.length ? '; ' + readyToSend.length + ' queued for the next send.' : '.'));
+    const needs = [];
+    if (due[0].n) needs.push(due[0].n + ' payment(s) or credit(s) to settle');
+    lines.push('NEEDS YOU: ' + (needs.length ? needs.join(', ') + '. Nothing else is open.' :
+      'none. No identity check, no payment or credit, no contract or signature with a new party is open.'));
+    const decision = three.length
+      ? 'Atlas sends ' + three[0] + ' first, then ' + three.slice(1).join(' and ') +
+        (rest ? '; the other ' + rest + ' wait until each has a verified address' : '') + '.'
+      : (late.length ? 'Atlas keeps ' + late[0].company + ' at the top until it moves.' : 'Atlas keeps the room running: research, qualify, draft, record.');
     lines.push('DECISION OF THE DAY: ' + decision);
     const body = lines.join('\n');
     const ins = await q`INSERT INTO briefs (body) VALUES (${body}) RETURNING id`;

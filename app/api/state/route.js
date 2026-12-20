@@ -19,6 +19,10 @@ export async function GET() {
       q`SELECT * FROM briefs ORDER BY created_at DESC LIMIT 3`,
       q`SELECT * FROM drafts ORDER BY created_at DESC LIMIT 40`,
     ]);
+    let sentLetters = [];
+    try {
+      sentLetters = await q`SELECT id, company, email, subject, message_id, sent_at FROM sent_letters ORDER BY sent_at DESC LIMIT 50`;
+    } catch (e) {}
     let lastCycle = null;
     try {
       const c = await q`SELECT id, started_at, finished_at, status, steps, brief_id FROM cycle_runs ORDER BY started_at DESC LIMIT 1`;
@@ -36,6 +40,7 @@ export async function GET() {
       hr: hr.map((h) => ({ id: h.id, roleTitle: h.role_title, why: h.why || '', costNote: h.cost_note || '', priority: h.priority, status: h.status })),
       briefs: briefs.map((b) => ({ id: b.id, body: b.body, createdAt: b.created_at })),
       lastCycle,
+      sentLetters: (sentLetters || []).map((x) => ({ id: x.id, company: x.company, email: x.email, subject: x.subject, messageId: x.message_id, sentAt: x.sent_at })),
       drafts: drafts.map((d) => ({ id: d.id, roleId: d.role_id, kind: d.kind, language: d.language, title: d.title, body: d.body, status: d.status, createdAt: d.created_at })),
     });
   } catch (e) {

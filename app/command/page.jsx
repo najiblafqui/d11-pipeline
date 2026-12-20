@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Nav from '../../components/Nav';
 import Office from '../../components/Office';
 import Brief from '../../components/Brief';
+import Letters from '../../components/Letters';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -84,6 +85,8 @@ export default function Command() {
       {view === 'office' ? (
         <Office engine={engine} onOpen={(m) => { setModule(m); setView('records'); }} onRefresh={loadEngine} />
       ) : null}
+
+      {view === 'office' ? <Letters letters={engine && engine.sentLetters} /> : null}
 
       <div className="records-strip">
         <span className="rs-label">{view === 'office' ? 'Records' : 'Back to office'}</span>

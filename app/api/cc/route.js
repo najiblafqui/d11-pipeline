@@ -69,10 +69,13 @@ export async function POST(request) {
         ...Object.fromEntries(Object.entries(before[0].data || {})) };
       const { values, data, errors } = validate(module, merged, keep);
       if (errors) return NextResponse.json({ error: 'validation', fields: errors }, { status: 422 });
+      // Keep every field the record already carried; the schema only governs the fields the form edits.
+      const mergedData = { ...(before[0].data || {}), ...data };
       const rows = await q`UPDATE cc_records SET title = ${values.title}, subtitle = ${values.subtitle || ''},
-          status = ${values.status || before[0].status}, data = ${JSON.stringify(data)}::jsonb
+          status = ${values.status || before[0].status}, data = ${JSON.stringify(mergedData)}::jsonb
         WHERE id = ${id} RETURNING id, module, title, subtitle, status, data`;
-      const changed = describeChange({ ...before[0], ...(before[0].data || {}) }, { ...rows[0], ...data });
+      const flat = (r, d) => ({ title: r.title, subtitle: r.subtitle || '', status: r.status, ...(d || {}) });
+      const changed = describeChange(flat(before[0], before[0].data), flat(rows[0], mergedData));
       await q`INSERT INTO record_history (record_id, module, action, before, after, changed, by_who)
         VALUES (${id}, ${module}, 'edited', ${JSON.stringify(before[0])}::jsonb, ${JSON.stringify(rows[0])}::jsonb, ${changed}, 'Najib')`;
       return NextResponse.json({ record: rows[0], changed });

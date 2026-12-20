@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const fmt = (n) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const day = (s) => (s ? new Date(s).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—');
@@ -35,14 +35,17 @@ const WIRES = [
   { id: 'ledger-atlas', d: 'M450 432 L450 572 L1160 572 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
 ];
 
-const guessRole = (t) => {
+// Same reading of an order as the API uses, so the room lights the seat that will actually run it.
+const planOf = (t) => {
   const x = String(t || '').toLowerCase();
-  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|pipeline)/.test(x)) return 'forge';
-  if (/(letter|draft|write|lettre|ecris|ecrire|courrier)/.test(x)) return 'meridian';
-  if (/(brief|briefing|daily|rapport du jour)/.test(x)) return 'atlas';
-  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch)/.test(x)) return 'sage';
-  return 'atlas';
+  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|where do we stand|pipeline)/.test(x)) return { kind: 'status', roleId: 'forge' };
+  if (/(letter|draft|write|lettre|ecris|ecrire|courrier|offer|offre)/.test(x)) return { kind: 'letter', roleId: 'meridian' };
+  if (/(brief|briefing|rapport du jour|daily)/.test(x)) return { kind: 'brief', roleId: 'atlas' };
+  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch|monitor)/.test(x)) return { kind: 'research', roleId: 'sage' };
+  return { kind: 'unknown', roleId: 'atlas' };
 };
+
+const EXAMPLES = 'Try: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI';
 
 const clock = (iso) => {
   if (!iso) return '';
@@ -56,6 +59,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
   const [answer, setAnswer] = useState(null);
   const [log, setLog] = useState([]);
   const [err, setErr] = useState('');
+  const seatRefs = useRef({});
 
   const loadLog = useCallback(async () => {
     try {
@@ -70,24 +74,58 @@ export default function Office({ engine, onOpen, onRefresh }) {
   const submit = useCallback(async (ev) => {
     ev.preventDefault();
     const order = text.trim();
-    if (!order || running) return;
+    if (running) return;
+    if (!order) {
+      setErr('Type an order first. ' + EXAMPLES);
+      return;
+    }
     setErr('');
     setAnswer(null);
-    setRunning({ roleId: guessRole(order), text: order });
+    const plan = planOf(order);
+    setRunning({ roleId: plan.roleId, text: order, kind: plan.kind });
     setText('');
+
+    // Put the desk that owns the order on screen before anything else happens.
+    const el = seatRefs.current[plan.roleId];
+    if (el && el.scrollIntoView) {
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+      catch (e2) { el.scrollIntoView(); }
+    }
+
+    // An order no seat can run is answered at once, in words, with an example that works.
+    if (plan.kind === 'unknown') {
+      setAnswer({
+        ok: false, roleId: plan.roleId, intent: 'unknown', sheet: { big: '0', line: 'order not understood' },
+        result: 'Atlas did not understand "' + order + '". ' + EXAMPLES,
+      });
+      setRunning(null);
+      try {
+        const res = await fetch('/api/order', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: order }),
+        });
+        if (res.ok) await loadLog();
+      } catch (e2) {}
+      return;
+    }
+
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     try {
-      const res = await fetch('/api/order', {
+      const post = fetch('/api/order', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ text: order }),
+      }).then(async (res) => {
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'the order failed');
+        return d;
       });
-      const d = await res.json();
-      if (!res.ok) throw new Error(d.error || 'the order failed');
+      // keep the working light up long enough to be seen, never shorter than the work itself
+      const [d] = await Promise.all([post, wait(900)]);
       setAnswer(d);
       await loadLog();
       if (onRefresh) onRefresh();
-    } catch (e) {
-      setErr(e.message);
+    } catch (e2) {
+      setErr(e2.message);
     } finally {
       setRunning(null);
     }
@@ -215,8 +253,9 @@ export default function Office({ engine, onOpen, onRefresh }) {
           <svg className="floor" viewBox="0 0 1200 620" preserveAspectRatio="none" aria-hidden="true">
             {WIRES.map((w) => {
               const dest = desks.find((d) => d.id === w.hot);
-              const litNow = (running && running.roleId === w.hot) || (answer && answer.roleId === w.hot);
-              const cls = 'wire' + ((dest && dest.hot) || litNow ? ' hot' : '');
+              const busyNow = !!(running && running.roleId === w.hot);
+              const litNow = busyNow || !!(answer && answer.roleId === w.hot);
+              const cls = 'wire' + ((dest && dest.hot) || litNow ? ' hot' : '') + (busyNow ? ' busy' : '');
               return (
                 <g key={w.id}>
                   <path d={w.d} className={cls} vectorEffect="non-scaling-stroke" />
@@ -229,6 +268,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
           {desks.map((d) => (
             <button
               key={d.id}
+              ref={(node) => { seatRefs.current[d.id] = node; }}
               className={'seat' + (d.head ? ' seat-head' : '') + (d.hot ? ' hot' : '') +
                 (running && running.roleId === d.id ? ' busy' : '') +
                 (answer && answer.roleId === d.id ? ' answered' : '')}
@@ -239,9 +279,15 @@ export default function Office({ engine, onOpen, onRefresh }) {
               <span className="plate">
                 <span className="plate-role">{d.role}</span>
                 <span className="plate-name">{d.name}</span>
+                {running && running.roleId === d.id ? (
+                  <span className="plate-status"><i className="pulse" aria-hidden="true" />en cours · {running.text.length > 40 ? running.text.slice(0, 40) + '…' : running.text}</span>
+                ) : null}
+                {!running && answer && answer.roleId === d.id ? (
+                  <span className={'plate-status done'}>{answer.ok ? 'fait' : 'pas fait'}</span>
+                ) : null}
               </span>
               <span className="desk-edge" />
-              <span className="sheet">
+              <span className={'sheet' + (answer && answer.roleId === d.id ? ' flash' : '')}>
                 <span className="sheet-big">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.big : d.big}</span>
                 <span className="sheet-line">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.line : d.line}</span>
                 {(() => {

@@ -14,6 +14,9 @@ const PLACES = ['marrakech', 'casablanca', 'rabat', 'tanger', 'tangier', 'agadir
   'safi', 'essaouira', 'dakhla', 'laayoune', 'el jadida', 'beni mellal', 'sale', 'dubai', 'abu dhabi', 'riyadh',
   'doha', 'jeddah', 'morocco', 'maroc'];
 
+const VAGUE = new Set(['more', 'plus', 'encore', 'again', 'other', 'others', 'autre', 'autres', 'same', 'meme',
+  'everything', 'all', 'tout', 'tous', 'next', 'then', 'now', 'please', 'help', 'go', 'do', 'it', 'this', 'that']);
+
 function words(text) {
   return String(text || '').toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, ' ').split(/\s+/).filter(Boolean);
 }
@@ -53,8 +56,13 @@ async function ensureOrders(q) {
 
 async function runResearch(q, text) {
   const { params, keywords, place } = researchParams(text);
-  if (!keywords.length) {
-    return { ok: false, result: 'Sage needs a subject: name a sector, a city or a company type. It will not search on nothing.', sheet: { big: '0', line: 'order refused: no subject to search' } };
+  const substance = keywords.filter((k) => !VAGUE.has(k) && !PLACES.includes(k));
+  if (!keywords.length || !substance.length) {
+    return {
+      ok: false,
+      result: 'Sage needs a subject to search. Say what to look for and where, for example: search for hotel developers in Casablanca.',
+      sheet: { big: '0', line: 'order refused: no subject to search' },
+    };
   }
   let { items, log, scanned } = await collect(params);
   let widened = false;
@@ -80,7 +88,8 @@ async function runResearch(q, text) {
   const note = widened ? ' No source mentioned ' + place + ', so I searched ' + keywords.filter((k) => k !== place).join(', ') + ' alone. ' : ' ';
   return {
     ok: true,
-    result: 'Searched ' + keywords.join(', ') + '.' + note + 'Read ' + scanned + ' items from ' + okFeeds + ' source(s); stored ' + stored + ' new finding(s) with their source links.',
+    result: 'Searched ' + keywords.join(', ') + '.' + note + 'Read ' + scanned + ' items from ' + okFeeds + ' source(s); stored ' + stored + ' new finding(s) with their source links.' +
+      (stored === 0 ? ' Nothing new was stored, so the desk keeps what it already had.' : ''),
     sheet: { big: String(stored), line: stored + ' new finding(s) on ' + keywords.join(' / ') + (widened ? ' (city not mentioned)' : '') },
     detail: { keywords, scanned, stored, widened },
   };
@@ -172,7 +181,7 @@ export async function POST(request) {
     else if (intent === 'status') out = await runStatus(q);
     else if (intent === 'brief') out = await runBrief(q);
     else if (intent === 'letter') out = await runLetter(q, text);
-    else out = { ok: false, result: 'No seat runs that order. Atlas can take a search, a count of the pipeline, a brief, or a letter for a counterparty already in the pipeline.', sheet: { big: '0', line: 'order not understood' } };
+    else out = { ok: false, result: 'Atlas did not understand "' + text + '". Try: search for hotel developers in Casablanca / how many leads do we have / write the letter for CGI.', sheet: { big: '0', line: 'order not understood' } };
 
     const status = out.ok ? 'done' : 'refused';
     await q`UPDATE orders SET status = ${status}, result = ${out.result}, detail = ${JSON.stringify(out.detail || {})}::jsonb, finished_at = now() WHERE id = ${orderId}`;

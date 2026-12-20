@@ -1,5 +1,5 @@
 // D11 Command Center service worker: network-first for data, cache fallback for the shell.
-const CACHE = 'd11-v2';
+const CACHE = 'd11-v3';
 const SHELL = ['/command', '/', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {

@@ -67,10 +67,10 @@ export async function GET(request) {
           stored += ins.length;
         }
         newFindings += stored; scannedAll += scanned; feedsOk += feedLog.filter((l) => l.ok).length;
-        await q`UPDATE tasks SET status = 'done', finished_at = now(), result = ${'scanned ' + scanned + ', stored ' + stored} WHERE id = ${task[0].id}`;
+        await q`UPDATE tasks SET status = 'done', finished_at = now(), items = ${stored}, summary = ${'scanned ' + scanned + ', stored ' + stored} WHERE id = ${task[0].id}`;
         log('sage', t.name + ': ' + scanned + ' items lus, ' + stored + ' nouveau(x) signal(aux).', stored);
       } catch (e) {
-        await q`UPDATE tasks SET status = 'failed', finished_at = now(), result = ${String(e.message)} WHERE id = ${task[0].id}`;
+        await q`UPDATE tasks SET status = 'failed', finished_at = now(), error = ${String(e.message).slice(0, 300)} WHERE id = ${task[0].id}`;
         log('sage', t.name + ' a echoue: ' + String(e.message).slice(0, 120), 0);
       }
     }

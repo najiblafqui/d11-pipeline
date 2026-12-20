@@ -156,7 +156,7 @@ async function runLetter(q, text) {
     VALUES ('marketing', ${lead.id}, 'letter', 'fr', ${'Lettre - ' + lead.company}, ${body}, 'draft') RETURNING id`;
   return {
     ok: true,
-    result: 'البرية ل ' + lead.company + ' تكتبات و تسجلت. غادي تصيفط من info@omega7th.com.',
+    result: 'البرية ل ' + lead.company + ' تكتبات و تسجلت.',
     sheet: { big: '1 برية', line: 'برية ل ' + lead.company + ' كتسنى موافقتك' },
     held: 'غادي تصيفط من info@omega7th.com',
     detail: { draftId: ins[0].id, company: lead.company },

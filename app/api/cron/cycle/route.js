@@ -156,7 +156,8 @@ export async function GET(request) {
     const held = await q`SELECT count(*)::int AS n FROM drafts WHERE status NOT IN ('sent','approved')`;
     const ready = await q`SELECT l.company, l.stage, l.contact, l.source_url, l.notes,
         (SELECT count(*)::int FROM findings f WHERE lower(f.org) = lower(l.company)) AS finds
-      FROM leads l WHERE EXISTS (SELECT 1 FROM drafts d WHERE d.lead_id = l.id AND d.status NOT IN ('sent','approved'))`;
+      FROM leads l WHERE EXISTS (SELECT 1 FROM drafts d WHERE d.lead_id = l.id AND d.status NOT IN ('sent','approved'))
+        AND NOT EXISTS (SELECT 1 FROM sent_letters s3 WHERE s3.lead_id = l.id)`;
     const stageWeight = (st) => {
       const x = String(st || '').toLowerCase();
       if (/negocia|closing|sign/.test(x)) return 5;

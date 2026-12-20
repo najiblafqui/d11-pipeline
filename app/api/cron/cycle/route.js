@@ -3,6 +3,7 @@ import { sql, ensureDb } from '../../../../lib/db';
 import { collectSources } from '../../../../lib/research';
 import { COUNTERPARTY_SOURCES } from '../../../../lib/sources';
 import { verifyAddress } from '../../../../lib/address';
+import { ensureFunds, checkFund } from '../../../../lib/fundcheck';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -193,6 +194,27 @@ export async function GET(request) {
           updated_at = now()
         WHERE id = ${l.id}`;
     }
+    // 2c. FUNDS - the second track: investment funds, verified the same way.
+    let fundsDone = 0;
+    try {
+      await ensureFunds(q);
+      const ftodo = await q`SELECT id, name, country, category, site FROM funds WHERE site_read_at IS NULL ORDER BY name LIMIT 5`;
+      for (const f of ftodo) {
+        if (Date.now() - started > 40000) break;
+        await checkFund(q, f);
+        fundsDone++;
+      }
+    } catch (e) {}
+    const fcounts = await q`SELECT count(*)::int AS total,
+        count(*) FILTER (WHERE identity_ok)::int AS ok,
+        count(*) FILTER (WHERE route = 'email')::int AS mail,
+        count(*) FILTER (WHERE route = 'form')::int AS form,
+        count(*) FILTER (WHERE route = 'phone')::int AS phone,
+        count(*) FILTER (WHERE site_read_at IS NULL)::int AS todo
+      FROM funds`;
+    log('researcher', fundsDone + ' fund(s) read this run; ' + fcounts[0].ok + ' of ' + fcounts[0].total +
+      ' identified on their own site, ' + fcounts[0].todo + ' still to read.', fundsDone);
+
     const addrVerified = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'verified'`;
     const addrNone = await q`SELECT count(*)::int AS n FROM leads WHERE email_status = 'not published'`;
     const addrTodo = await q`SELECT count(*)::int AS n FROM leads WHERE coalesce(route, '') = ''`;
@@ -276,6 +298,9 @@ export async function GET(request) {
     const contactedForm = formsToday[0].n;
     const phoneOnly = routes[0].phone_n;
     const unreachable = routes[0].none_n;
+    lines.push('FUNDS: ' + fcounts[0].ok + ' of ' + fcounts[0].total + ' funds identified on their own site and ' +
+      (fcounts[0].mail + fcounts[0].form + fcounts[0].phone) + ' with a published route (' + fcounts[0].mail + ' by email, ' +
+      fcounts[0].form + ' by form, ' + fcounts[0].phone + ' by number); ' + fcounts[0].todo + ' still to read.');
     lines.push('CONTACTED: ' + contactedEmail + ' by email today, ' + contactedForm + ' by form, ' + phoneOnly + ' with only a published number to call, ' + unreachable + ' unreachable.');
     lines.push('ADDRESSES: ' + addrVerified[0].n + ' publish a mailbox on their own site, with the URL and read date recorded; ' +
       routes[0].form_n + ' publish a contact form and no mailbox; ' + routes[0].phone_n + ' publish only a number; ' +

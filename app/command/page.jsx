@@ -8,6 +8,7 @@ import Letters from '../../components/Letters';
 import Addresses from '../../components/Addresses';
 import Editor from '../../components/Editor';
 import PartnerFiles from '../../components/PartnerFiles';
+import Funds from '../../components/Funds';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -101,6 +102,7 @@ export default function Command() {
 
       {view === 'office' ? <Letters letters={engine && engine.sentLetters} /> : null}
       {view === 'office' ? <Addresses leads={engine && engine.leads} /> : null}
+      {view === 'office' ? <Funds /> : null}
       {view === 'office' ? <PartnerFiles /> : null}
 
       <div className="records-strip">

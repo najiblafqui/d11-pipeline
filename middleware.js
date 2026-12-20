@@ -23,7 +23,8 @@ export async function middleware(request) {
     pathname.startsWith('/api/summary') ||
     pathname.startsWith('/api/import') ||
     pathname.startsWith('/api/contact') ||
-    pathname.startsWith('/api/file')
+    pathname.startsWith('/api/file') ||
+    pathname.startsWith('/api/funds')
   ) {
     return NextResponse.next();
   }

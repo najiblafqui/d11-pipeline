@@ -24,7 +24,7 @@ export default function Funds() {
       <div className="letters-head">
         <span>FUNDS</span>
         <span className="letters-note">
-          {(c.identified ?? c.ok) || 0} of {c.total || 0} identified on their own site · {c.by_email || 0} email · {c.by_form || 0} form · {c.by_phone || 0} number · {c.none || 0} no route
+          {c.private_n || 0} private · {c.private_routed || 0} with a route · {c.private_reason || 0} with a reason to write · {c.sovereign_n || 0} sovereign kept as reference
         </span>
       </div>
       {funds.map((f) => (

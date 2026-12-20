@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql, ensureDb } from '../../../../lib/db';
-import { collect } from '../../../../lib/research';
+import { collectSources } from '../../../../lib/research';
+import { COUNTERPARTY_SOURCES } from '../../../../lib/sources';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -65,31 +66,19 @@ export async function GET(request) {
     const runId = run[0].id;
     const today = isoDay(Date.now());
 
-    // 1. SAGE - research the fixed targets
-    let newFindings = 0, scannedAll = 0, feedsOk = 0;
-    const targets = await q`SELECT * FROM targets WHERE active = true ORDER BY created_at`;
-    for (const t of targets) {
-      if (Date.now() - started > 32000) { log('sage', 'Budget de temps atteint: ' + t.name + ' reporte a la prochaine ronde.', 0); break; }
-      const task = await q`INSERT INTO tasks (role_id, title, target, params, created_by, status, started_at)
-        VALUES ('researcher', ${'Ronde du jour: ' + t.name}, ${t.name}, ${JSON.stringify(t.params || {})}::jsonb, 'cycle', 'running', now()) RETURNING id`;
-      try {
-        const { items, log: feedLog, scanned } = await collect(t.params || {});
-        let stored = 0;
-        for (const it of items) {
-          const ins = await q`INSERT INTO findings (task_id, role_id, title, org, country, sector, summary, source_url, source_name, published_at, confidence)
-            VALUES (${task[0].id}, 'researcher', ${it.title}, ${it.org || ''}, ${it.country || ''}, ${it.sector || ''},
-                    ${(it.summary || '').slice(0, 900)}, ${it.url}, ${it.source_name || ''}, ${it.published || null}, 'headline')
-            ON CONFLICT (source_url) DO NOTHING RETURNING id`;
-          stored += ins.length;
-        }
-        newFindings += stored; scannedAll += scanned; feedsOk += feedLog.filter((l) => l.ok).length;
-        await q`UPDATE tasks SET status = 'done', finished_at = now(), items = ${stored}, summary = ${'scanned ' + scanned + ', stored ' + stored} WHERE id = ${task[0].id}`;
-        log('sage', t.name + ': ' + scanned + ' items lus, ' + stored + ' nouveau(x) signal(aux).', stored);
-      } catch (e) {
-        await q`UPDATE tasks SET status = 'failed', finished_at = now(), error = ${String(e.message).slice(0, 300)} WHERE id = ${task[0].id}`;
-        log('sage', t.name + ' a echoue: ' + String(e.message).slice(0, 120), 0);
-      }
+    // 1. SAGE - the official pages of named organisations: developers, funds, agencies, public buyers
+    const { items: srcItems, log: srcLog } = await collectSources(COUNTERPARTY_SOURCES);
+    let newFindings = 0;
+    for (const it of srcItems) {
+      const ins = await q`INSERT INTO findings (role_id, title, org, country, sector, summary, source_url, source_name, confidence)
+        VALUES ('researcher', ${it.title}, ${it.org}, ${it.country}, ${it.sector},
+                ${(it.summary || '').slice(0, 900)}, ${it.url}, ${it.source_name || ''}, 'official')
+        ON CONFLICT (source_url) DO NOTHING RETURNING id`;
+      newFindings += ins.length;
     }
+    const scannedAll = srcItems.length;
+    const feedsOk = srcLog.filter((l) => l.found > 0).length;
+    log('sage', srcLog.map((l) => l.source + ' ' + l.found).join(' · '), newFindings);
 
     // 2. FORGE - every new finding becomes a lead, every lead gets a next action and a date
     const fresh = await q`SELECT * FROM findings WHERE status = 'new' ORDER BY created_at DESC LIMIT 12`;
@@ -100,7 +89,7 @@ export async function GET(request) {
       const exists = await q`SELECT id FROM leads WHERE lower(company) = lower(${org}) LIMIT 1`;
       if (!exists.length) {
         await q`INSERT INTO leads (company, country, stage, next_action, next_date, source_url, finding_id, notes)
-          VALUES (${org}, ${f.country || ''}, 'New', 'Qualifier: lire la source et identifier la bonne personne.', ${addDays(3)}, ${f.source_url}, ${f.id}, ${'Trouve par Sage le ' + fr(Date.now())})`;
+          VALUES (${org}, ${f.country || ''}, 'New', 'Lire la page officielle, identifier la personne, verifier une adresse officielle.', ${addDays(3)}, ${f.source_url}, ${f.id}, ${'Site officiel: ' + (f.summary || '') + ' — trouve par Sage le ' + fr(Date.now())})`;
         newLeads++;
       }
       await q`UPDATE findings SET status = 'triaged' WHERE id = ${f.id}`;
@@ -152,7 +141,7 @@ export async function GET(request) {
     log('ledger', led[0].n + ' ligne(s) ouverte(s), ' + Number(led[0].total).toFixed(0) + ' au total, ' + due[0].n + ' en retard. Rien est comptabilise sans ta validation.', led[0].n);
 
     // 5. ATLAS - the brief he reads first, in Darija
-    const topFindings = await q`SELECT title FROM findings ORDER BY created_at DESC LIMIT 3`;
+    const topFindings = await q`SELECT org, title FROM findings WHERE created_at >= ${today + 'T00:00:00Z'} AND coalesce(org,'') <> '' ORDER BY created_at DESC LIMIT 3`;
     const held = await q`SELECT count(*)::int AS n FROM drafts WHERE status NOT IN ('sent','approved')`;
     const ready = await q`SELECT l.company, l.stage, l.contact, l.source_url, l.notes,
         (SELECT count(*)::int FROM findings f WHERE lower(f.org) = lower(l.company)) AS finds
@@ -179,8 +168,11 @@ export async function GET(request) {
     const lines = [];
     lines.push('D11 - brief, ' + dayName);
     lines.push('');
-    lines.push('FOUND: ' + newFindings + ' new signal(s) from ' + feedsOk + ' source(s), ' + scannedAll + ' items read.' +
-      (topFindings.length ? ' ' + topFindings.map((f) => f.title.slice(0, 80)).join(' | ') : ''));
+    lines.push('FOUND: ' + (newFindings && topFindings.length
+      ? newFindings + ' new item(s): ' + topFindings.map((f) => f.org + ' — ' + String(f.title).slice(0, 60)).join(' | ')
+      : 'no new counterparty this run.'));
+    const srcLine = srcLog.map((l) => l.source + ' ' + l.found + (l.found === 0 && l.failures && l.failures.length ? ' (page refused)' : '')).join(' · ');
+    lines.push('SOURCES: ' + srcLine + '.');
     lines.push('MOVED: ' + moved + ' file(s) moved forward, ' + newLeads + ' new file(s), ' + escalated + ' escalated.');
     lines.push('LATE: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'none.'));
     lines.push('LETTERS: ' + (sentToday.length

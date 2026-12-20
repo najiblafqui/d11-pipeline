@@ -232,7 +232,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
               <input
                 className="command-input"
                 value={text}
-                onChange={(e) => setText(e.target.value)}
+                onChange={(e) => { setText(e.target.value); if (answer) setAnswer(null); if (err) setErr(''); }}
                 placeholder="Give an order: search for developers in Marrakech / how many leads do we have / write the letter for CGI"
                 aria-label="Order"
                 disabled={!!running}

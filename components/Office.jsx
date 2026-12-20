@@ -176,7 +176,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
         id: 'meridian', name: 'Meridian', role: 'Marketing', module: 'opportunities',
         big: fmt(drafts.length),
         line: drafts[0] ? waiting + ' waiting · ' + drafts[0].title.slice(0, 42) : 'No draft stored yet',
-        held: waiting ? 'Held: your approval to send' : null,
+        held: waiting ? waiting + ' to send from info@omega7th.com' : null,
         hot: fresh(drafts[0] && drafts[0].createdAt),
       },
       {

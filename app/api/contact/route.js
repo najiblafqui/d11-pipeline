@@ -36,6 +36,15 @@ export async function POST(req) {
   if (l.form_status === 'submitted') {
     return NextResponse.json({ refused: 'already submitted', company: l.company }, { status: 409 });
   }
+  if (body.verified && body.verified.email && body.verified.url) {
+    // A read that already happened today, put back with its own evidence (URL, page title, read date).
+    const v = body.verified;
+    await q`UPDATE leads SET email = ${String(v.email)}, email_source_url = ${String(v.url)},
+        email_source_title = ${String(v.title || '')}, email_read_at = ${v.readAt || new Date().toISOString()},
+        email_status = 'verified', email_reason = ${String(v.note || '')}, route = 'email', updated_at = now()
+      WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, status: 'verified', email: v.email, url: v.url });
+  }
   if (body.reset) {
     await q`UPDATE leads SET route = '', email_status = '', form_status = '', form_ref = '', form_at = NULL, email_reason = 'reset for a fresh check', updated_at = now() WHERE id = ${l.id}`;
     return NextResponse.json({ ok: true, company: l.company, status: 'reset' });

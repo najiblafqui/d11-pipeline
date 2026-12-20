@@ -152,6 +152,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
     const openTasks = tasks.filter((t) => t.status !== 'done' && t.status !== 'failed').length;
     const nextLead = leads.find((l) => l.nextDate);
     const waiting = drafts.filter((d) => d.status !== 'sent' && d.status !== 'approved').length;
+    const sendable = leads.filter((l) => l.emailStatus === 'verified').length;
     const gaps = hr.filter((h) => h.status !== 'filled');
     const list = [
       {
@@ -176,7 +177,7 @@ export default function Office({ engine, onOpen, onRefresh }) {
         id: 'meridian', name: 'Meridian', role: 'Marketing', module: 'opportunities',
         big: fmt(drafts.length),
         line: drafts[0] ? waiting + ' waiting · ' + drafts[0].title.slice(0, 42) : 'No draft stored yet',
-        held: waiting ? waiting + ' to send from info@omega7th.com' : null,
+        held: waiting ? waiting + ' drafted · ' + sendable + ' with a verified address' : null,
         hot: fresh(drafts[0] && drafts[0].createdAt),
       },
       {

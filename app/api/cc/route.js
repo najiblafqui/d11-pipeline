@@ -65,7 +65,9 @@ export async function POST(request) {
       const merged = { ...(before[0].data || {}), ...(b.update.data || {}),
         title: b.update.title ?? before[0].title, subtitle: b.update.subtitle ?? before[0].subtitle,
         status: b.update.status ?? before[0].status };
-      const { values, data, errors } = validate(module, merged);
+      const keep = { status: before[0].status, title: before[0].title, subtitle: before[0].subtitle,
+        ...Object.fromEntries(Object.entries(before[0].data || {})) };
+      const { values, data, errors } = validate(module, merged, keep);
       if (errors) return NextResponse.json({ error: 'validation', fields: errors }, { status: 422 });
       const rows = await q`UPDATE cc_records SET title = ${values.title}, subtitle = ${values.subtitle || ''},
           status = ${values.status || before[0].status}, data = ${JSON.stringify(data)}::jsonb

@@ -37,7 +37,10 @@ export async function POST(request) {
     const k = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
     if (!k.length || String(k[0].value) !== key) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     const n = Math.min(Number(new URL(request.url).searchParams.get('n') || 5), 12);
-    const todo = await q`SELECT id, name, country, category, site FROM funds WHERE site_read_at IS NULL ORDER BY name LIMIT ${n}`;
+    const recheck = new URL(request.url).searchParams.get('recheck');
+    const todo = recheck
+      ? await q`SELECT id, name, country, category, site FROM funds WHERE email ILIKE '%whistle%' OR email ILIKE '%compliance%' OR email ILIKE '%careers%' ORDER BY name LIMIT ${n}`
+      : await q`SELECT id, name, country, category, site FROM funds WHERE site_read_at IS NULL ORDER BY name LIMIT ${n}`;
     const results = [];
     for (const f of todo) {
       const r = await checkFund(q, f);

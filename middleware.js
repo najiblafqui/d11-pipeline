@@ -14,7 +14,15 @@ export async function middleware(request) {
   const pass = process.env.APP_PASSCODE;
   const { pathname } = request.nextUrl;
 
-  if (pathname === '/unlock' || pathname === '/api/unlock' || pathname.startsWith('/api/cron/') || pathname.startsWith('/api/summary') || pathname.startsWith('/api/import')) {
+  if (
+    pathname === '/unlock' ||
+    pathname === '/api/unlock' ||
+    pathname === '/manifest.webmanifest' ||
+    pathname === '/sw.js' ||
+    pathname.startsWith('/api/cron/') ||
+    pathname.startsWith('/api/summary') ||
+    pathname.startsWith('/api/import')
+  ) {
     return NextResponse.next();
   }
 

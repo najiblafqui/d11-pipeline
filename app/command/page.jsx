@@ -70,7 +70,7 @@ export default function Command() {
           <div className="mark">D11</div>
           <div>
             <h1>COMMAND CENTER</h1>
-            <div className="sub">Our own build · migrated from the old platform · black and gold</div>
+            <div className="sub">What we found, what we chase, what we owe. The whole company in one room.</div>
           </div>
         </div>
         <Nav />

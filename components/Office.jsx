@@ -16,21 +16,23 @@ const moneyOf = (ledger) => {
 // Room map: x/y are percentages of the room floor. Sizes vary on purpose - this is a room, not a grid.
 const PLACE = {
   atlas:    { x: 36, y: 0,   w: 28, head: true },
-  sage:     { x: 6,  y: 140, w: 20 },
-  forge:    { x: 32, y: 140, w: 20 },
-  meridian: { x: 58, y: 140, w: 20 },
-  ledger:   { x: 45, y: 275, w: 20 },
-  mnemos:   { x: 4,  y: 395, w: 20 },
-  vesta:    { x: 76, y: 395, w: 20 },
+  vesta:    { x: 4,  y: 22,  w: 17 },
+  sage:     { x: 4,  y: 150, w: 18 },
+  forge:    { x: 26, y: 150, w: 18 },
+  meridian: { x: 48, y: 150, w: 18 },
+  ledger:   { x: 30, y: 285, w: 18 },
+  mnemos:   { x: 62, y: 285, w: 17 },
 };
 
 // The floor lines follow the real order of work: research -> leads -> drafts -> money -> the brief.
 // Coordinates are pixels in the room's 1200x760 floor.
 const WIRES = [
-  { id: 'sage-forge', d: 'M312 190 L376 190', head: 'M376 184 L384 190 L376 196', hot: 'forge' },
-  { id: 'forge-meridian', d: 'M624 190 L688 190', head: 'M688 184 L696 190 L688 196', hot: 'meridian' },
-  { id: 'meridian-ledger', d: 'M750 250 L750 263 L700 263 L700 268', head: 'M694 268 L700 275 L706 268', hot: 'ledger' },
-  { id: 'ledger-atlas', d: 'M632 275 L632 120', head: 'M626 120 L632 112 L638 120', hot: 'atlas' },
+  { id: 'sage-forge', d: 'M216 200 L316 200', head: 'M316 194 L324 200 L316 206', hot: 'forge' },
+  { id: 'forge-meridian', d: 'M540 200 L568 200', head: 'M568 194 L576 200 L568 206', hot: 'meridian' },
+  { id: 'meridian-ledger', d: 'M684 258 L684 272 L540 272 L540 278', head: 'M534 278 L540 285 L546 278', hot: 'ledger' },
+  { id: 'mnemos-line', d: 'M744 330 L684 330 L684 272', head: '', hot: 'mnemos' },
+  { id: 'vesta-atlas', d: 'M252 62 L424 62', head: 'M424 56 L432 62 L424 68', hot: 'vesta' },
+  { id: 'ledger-atlas', d: 'M576 335 L1160 335 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
 ];
 
 export default function Office({ engine, onOpen }) {

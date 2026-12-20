@@ -49,10 +49,11 @@ async function ensureRuns(q) {
 
 function letterFor(lead) {
   return ['Bonjour,', '',
-    'D11 Group travaille entre le Maroc et le Golfe : nous mettons en relation des programmes immobiliers marocains avec des acheteurs et des investisseurs de la region. Nous ne sommes ni promoteur ni intermediaire financier.',
-    '', 'Nous avons suivi ' + lead.company + (lead.source_url ? ' (source : ' + lead.source_url + ')' : '') + '.',
-    '', 'Si un canal d acheteurs qualifies vous est utile, nous pouvons vous presenter en quinze minutes notre maniere de travailler. Nous ne demandons rien avant qu un dossier vous interesse.',
-    '', 'Bien cordialement,', 'Najib Lafqui', 'Fondateur, D11 Group', 'info@omega7th.com', 'WhatsApp +447535998963'].join('\n');
+    'Je m appelle Najib Lafqui. J ai travaille quinze ans dans l immobilier du Golfe, dont plusieurs annees chez DAMAC, puis j ai monte mon propre cabinet de courtage. Aujourd hui je travaille entre le Maroc et le Golfe : je mets en relation des programmes immobiliers marocains avec des acheteurs et des investisseurs de la region.',
+    '', 'Je ne suis ni promoteur ni intermediaire financier, et D11 Group n est pas encore une societe immatriculee. Ce que je propose, c est mon travail personnel et mon reseau.',
+    '', 'J ai suivi ' + lead.company + (lead.source_url ? ' (source : ' + lead.source_url + ')' : '') + '.',
+    '', 'Si un canal d acheteurs qualifies vous est utile, nous pouvons en parler quinze minutes. Je ne demande rien avant qu un dossier vous interesse.',
+    '', 'Bien cordialement,', 'Najib Lafqui', 'info@omega7th.com', 'WhatsApp +447535998963'].join('\n');
 }
 
 export async function GET(request) {

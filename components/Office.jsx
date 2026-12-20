@@ -243,17 +243,17 @@ export default function Office({ engine, onOpen, onRefresh }) {
               <span className="sheet">
                 <span className="sheet-big">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.big : d.big}</span>
                 <span className="sheet-line">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.line : d.line}</span>
+                {(() => {
+                  const last = log.find((o) => o.roleId === d.id);
+                  if (!last) return null;
+                  return (
+                    <span className="desk-log">
+                      {clock(last.createdAt)} · {last.text.length > 38 ? last.text.slice(0, 38) + '…' : last.text} · {last.status}
+                    </span>
+                  );
+                })()}
+                {answer && answer.roleId === d.id && answer.held ? <span className="desk-held">{answer.held}</span> : null}
               </span>
-              {(() => {
-                const last = log.find((o) => o.roleId === d.id);
-                if (!last) return null;
-                return (
-                  <span className="desk-log">
-                    {clock(last.createdAt)} · {last.text.length > 42 ? last.text.slice(0, 42) + '…' : last.text} · {last.status}
-                  </span>
-                );
-              })()}
-              {answer && answer.roleId === d.id && answer.held ? <span className="desk-held">{answer.held}</span> : null}
             </button>
           ))}
 

@@ -30,9 +30,15 @@ export async function POST(req) {
   const company = String(body.company || '').trim();
   if (!company) return NextResponse.json({ error: 'company required' }, { status: 400 });
   const q = sql();
-  const rows = await q`SELECT id, company, form_status FROM leads WHERE company ILIKE ${'%' + company + '%'} ORDER BY created_at DESC LIMIT 1`;
-  if (!rows.length) return NextResponse.json({ error: 'lead not found' }, { status: 404 });
-  const l = rows[0];
+  const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const all = await q`SELECT id, company, form_status FROM leads ORDER BY created_at DESC`;
+  const want = norm(company);
+  const l = all.find((r) => norm(r.company).includes(want)) || null;
+  if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.clearform) {
+    await q`UPDATE leads SET form_status = '', form_ref = '', form_at = NULL, updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, status: 'form record cleared' });
+  }
   if (l.form_status === 'submitted') {
     return NextResponse.json({ refused: 'already submitted', company: l.company }, { status: 409 });
   }

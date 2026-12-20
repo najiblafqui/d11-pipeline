@@ -377,7 +377,8 @@ td.overdue { color: var(--late); }
   .seat.hot::before { opacity: 1; box-shadow: 0 0 9px rgba(233,201,121,.75); }
   .plate-name { font-size: 26px; }
   .seat-head .plate-name { font-size: 30px; }
-  .threshold { position: static; transform: none; margin: 4px 0 0 -22px; width: 150px; }
+  .threshold { position: static; transform: none; margin: 2px 0 0 -22px; width: 140px; }
+  .threshold span { display: none; }
   .floor-counters { gap: 6px 18px; padding: 12px 2px 4px; }
   .engraved { font-size: 8.5px; letter-spacing: .16em; }
 }

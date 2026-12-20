@@ -32,7 +32,7 @@ export default function Funds() {
           <div className="letter-row addr">
             <span className="letter-co">{f.name}</span>
             <span className="letter-to">{f.email || f.form_url || f.phone || (f.route === 'unreachable' ? 'site refused the read' : 'no published route')}</span>
-            <span className="letter-src">{f.identity_ok ? (f.asset_class || 'mandate recorded') : (f.note || 'identity not confirmed')}</span>
+            <span className="letter-src">{f.track === 'sovereign' ? (f.status_note || 'sovereign, not a target') : (f.identity_ok ? (f.grp || '') + (f.decisive ? ' · decisive' : '') : (f.note || 'identity not confirmed'))}</span>
             <button className="btn small" onClick={() => setOpenId(openId === f.name ? null : f.name)}>
               {openId === f.name ? 'Close' : 'File'}
             </button>
@@ -50,7 +50,8 @@ export default function Funds() {
               'Ticket: ' + (f.ticket || 'not published'),
               'What we put in front of them: ' + (f.offer || ''),
               'Reason to write: ' + (f.outreach_ok ? f.reason : 'none yet — a fund with no specific reason stays a file and no letter is written'),
-              'Letter: ' + (f.outreach_ok ? 'draft to be reviewed before it goes; nothing is sent to a fund without that review' : 'not written'),
+              'Letter: ' + (f.track === 'sovereign' ? 'not written — sovereign, not a target' : f.outreach_ok ? 'draft to be reviewed before it goes; nothing is sent to a fund without that review' : 'not written'),
+              'Reach and decision: ' + (f.decisive ? 'its own page speaks for a family or a small partnership' : 'no sign on its page that it decides on its own'),
             ].filter(Boolean).join('\n')}</pre>
           ) : null}
         </div>

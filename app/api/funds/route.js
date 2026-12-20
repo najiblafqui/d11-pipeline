@@ -11,14 +11,19 @@ export async function GET() {
     const q = sql();
     await ensureFunds(q);
     const rows = await q`SELECT name, country, category, site, site_title, identity_ok, route, email, email_source_url,
-        form_url, phone, phone_url, mandate, asset_class, geography, ticket, offer, note, site_read_at, outreach_ok, reason
-      FROM funds ORDER BY identity_ok DESC, name`;
+        form_url, phone, phone_url, mandate, asset_class, geography, ticket, offer, note, site_read_at,
+        outreach_ok, reason, track, grp, decisive, rank_score, status_note
+      FROM funds ORDER BY (track = 'private') DESC, rank_score DESC, name`;
     const counts = await q`SELECT
         count(*)::int AS total,
+        count(*) FILTER (WHERE track = 'private')::int AS private_n,
+        count(*) FILTER (WHERE track = 'sovereign')::int AS sovereign_n,
         count(*) FILTER (WHERE identity_ok)::int AS identified,
         count(*) FILTER (WHERE route = 'email')::int AS by_email,
         count(*) FILTER (WHERE route = 'form')::int AS by_form,
         count(*) FILTER (WHERE route = 'phone')::int AS by_phone,
+        count(*) FILTER (WHERE track = 'private' AND route IN ('email','form','phone'))::int AS private_routed,
+        count(*) FILTER (WHERE track = 'private' AND outreach_ok)::int AS private_reason,
         count(*) FILTER (WHERE route IN ('none','unreachable'))::int AS none
       FROM funds`;
     return NextResponse.json({ counts: counts[0], funds: rows });
@@ -50,7 +55,9 @@ export async function POST(request) {
     const recheck = new URL(request.url).searchParams.get('recheck');
     const todo = recheck
       ? await q`SELECT id, name, country, category, site FROM funds WHERE email ILIKE '%whistle%' OR email ILIKE '%compliance%' OR email ILIKE '%careers%' ORDER BY name LIMIT ${n}`
-      : await q`SELECT id, name, country, category, site FROM funds WHERE site_read_at IS NULL ORDER BY name LIMIT ${n}`;
+      : await q`SELECT id, name, country, category, site, grp FROM funds
+          WHERE site_read_at IS NULL AND coalesce(track,'private') = 'private'
+          ORDER BY (grp ILIKE 'Morocco%') DESC, (grp ILIKE 'Gulf%') DESC, name LIMIT ${n}`;
     const results = [];
     for (const f of todo) {
       const r = await checkFund(q, f);

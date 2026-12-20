@@ -56,7 +56,18 @@ async function runResearch(q, text) {
   if (!keywords.length) {
     return { ok: false, result: 'Sage needs a subject: name a sector, a city or a company type. It will not search on nothing.', sheet: { big: '0', line: 'order refused: no subject to search' } };
   }
-  const { items, log, scanned } = await collect(params);
+  let { items, log, scanned } = await collect(params);
+  let widened = false;
+  if (!items.length && place) {
+    const bare = keywords.filter((k) => k !== place);
+    if (bare.length) {
+      const second = await collect({ ...params, keywords: bare });
+      items = second.items;
+      log = second.log;
+      scanned = second.scanned;
+      widened = true;
+    }
+  }
   let stored = 0;
   for (const it of items) {
     const rows = await q`INSERT INTO findings (role_id, title, org, country, sector, summary, source_url, source_name, published_at, confidence)
@@ -66,11 +77,12 @@ async function runResearch(q, text) {
     stored += rows.length;
   }
   const okFeeds = log.filter((l) => l.ok).length;
+  const note = widened ? ' No source mentioned ' + place + ', so I searched ' + keywords.filter((k) => k !== place).join(', ') + ' alone. ' : ' ';
   return {
     ok: true,
-    result: 'Searched ' + keywords.join(', ') + '. Read ' + scanned + ' items from ' + okFeeds + ' source(s); stored ' + stored + ' new finding(s) with their source links.',
-    sheet: { big: String(stored), line: stored + ' new finding(s) on ' + keywords.join(' / ') },
-    detail: { keywords, scanned, stored },
+    result: 'Searched ' + keywords.join(', ') + '.' + note + 'Read ' + scanned + ' items from ' + okFeeds + ' source(s); stored ' + stored + ' new finding(s) with their source links.',
+    sheet: { big: String(stored), line: stored + ' new finding(s) on ' + keywords.join(' / ') + (widened ? ' (city not mentioned)' : '') },
+    detail: { keywords, scanned, stored, widened },
   };
 }
 

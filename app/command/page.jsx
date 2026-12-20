@@ -5,6 +5,7 @@ import Nav from '../../components/Nav';
 import Office from '../../components/Office';
 import Brief from '../../components/Brief';
 import Letters from '../../components/Letters';
+import Addresses from '../../components/Addresses';
 
 const MODULES = [
   ['employees', 'Employees'],
@@ -87,6 +88,7 @@ export default function Command() {
       ) : null}
 
       {view === 'office' ? <Letters letters={engine && engine.sentLetters} /> : null}
+      {view === 'office' ? <Addresses leads={engine && engine.leads} /> : null}
 
       <div className="records-strip">
         <span className="rs-label">{view === 'office' ? 'Records' : 'Back to office'}</span>

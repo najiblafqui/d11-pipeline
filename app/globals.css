@@ -568,3 +568,10 @@ td.overdue { color: var(--late); }
   .letter-row { grid-template-columns: 1fr; gap: 2px; font-size: 12.5px; }
   .letter-id { overflow: visible; word-break: break-all; }
 }
+
+.letter-src { font-size: 11px; color: var(--gold-hi); opacity: .85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.letter-src:hover { opacity: 1; text-decoration: underline; }
+.letter-row.addr.none .letter-to, .letter-row.addr.none .letter-src { color: var(--sand-dim); opacity: .75; }
+@media (max-width: 820px) {
+  .letter-src { white-space: normal; word-break: break-all; font-size: 12px; }
+}

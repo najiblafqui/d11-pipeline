@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { sql, ensureDb } from '../../../lib/db';
 import { ensureFunds, checkFund, reasonFor } from '../../../lib/fundcheck';
+import { formatPhone } from '../../../lib/phone';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -26,7 +27,7 @@ export async function GET() {
         count(*) FILTER (WHERE track = 'private' AND outreach_ok)::int AS private_reason,
         count(*) FILTER (WHERE route IN ('none','unreachable'))::int AS none
       FROM funds`;
-    return NextResponse.json({ counts: counts[0], funds: rows });
+    return NextResponse.json({ counts: counts[0], funds: rows.map((r) => ({ ...r, phone: formatPhone(r.phone || '') })) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }

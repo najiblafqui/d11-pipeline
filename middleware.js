@@ -21,7 +21,8 @@ export async function middleware(request) {
     pathname === '/sw.js' ||
     pathname.startsWith('/api/cron/') ||
     pathname.startsWith('/api/summary') ||
-    pathname.startsWith('/api/import')
+    pathname.startsWith('/api/import') ||
+    pathname.startsWith('/api/contact')
   ) {
     return NextResponse.next();
   }

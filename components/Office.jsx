@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 const fmt = (n) => new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const day = (s) => (s ? new Date(s).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) : '—');
@@ -32,10 +32,67 @@ const WIRES = [
   { id: 'meridian-ledger', d: 'M684 258 L684 272 L540 272 L540 278', head: 'M534 278 L540 285 L546 278', hot: 'ledger' },
   { id: 'mnemos-line', d: 'M744 330 L684 330 L684 272', head: '', hot: 'mnemos' },
   { id: 'vesta-atlas', d: 'M252 62 L424 62', head: 'M424 56 L432 62 L424 68', hot: 'vesta' },
-  { id: 'ledger-atlas', d: 'M450 400 L450 452 L1160 452 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
+  { id: 'ledger-atlas', d: 'M450 392 L450 470 L1160 470 L1160 62 L776 62', head: 'M776 56 L768 62 L776 68', hot: 'atlas' },
 ];
 
-export default function Office({ engine, onOpen }) {
+const guessRole = (t) => {
+  const x = String(t || '').toLowerCase();
+  if (/(how many|combien|count|number of|status|who has|who hasn|qui n|qui a|pipeline)/.test(x)) return 'forge';
+  if (/(letter|draft|write|lettre|ecris|ecrire|courrier)/.test(x)) return 'meridian';
+  if (/(brief|briefing|daily|rapport du jour)/.test(x)) return 'atlas';
+  if (/(search|find|look for|research|cherche|recherche|trouve|scan|watch)/.test(x)) return 'sage';
+  return 'atlas';
+};
+
+const clock = (iso) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+};
+
+export default function Office({ engine, onOpen, onRefresh }) {
+  const [text, setText] = useState('');
+  const [running, setRunning] = useState(null);
+  const [answer, setAnswer] = useState(null);
+  const [log, setLog] = useState([]);
+  const [err, setErr] = useState('');
+
+  const loadLog = useCallback(async () => {
+    try {
+      const res = await fetch('/api/order', { cache: 'no-store' });
+      const d = await res.json();
+      if (res.ok) setLog(d.orders || []);
+    } catch (e) {}
+  }, []);
+
+  useEffect(() => { loadLog(); }, [loadLog]);
+
+  const submit = useCallback(async (ev) => {
+    ev.preventDefault();
+    const order = text.trim();
+    if (!order || running) return;
+    setErr('');
+    setAnswer(null);
+    setRunning({ roleId: guessRole(order), text: order });
+    setText('');
+    try {
+      const res = await fetch('/api/order', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ text: order }),
+      });
+      const d = await res.json();
+      if (!res.ok) throw new Error(d.error || 'the order failed');
+      setAnswer(d);
+      await loadLog();
+      if (onRefresh) onRefresh();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setRunning(null);
+    }
+  }, [text, running, loadLog, onRefresh]);
+
   const e = engine || {};
   const findings = e.findings || [];
   const leads = e.leads || [];
@@ -123,10 +180,42 @@ export default function Office({ engine, onOpen }) {
         </div>
 
         <div className="room-space">
+          <div className="command">
+            <form className="command-form" onSubmit={submit}>
+              <span className="command-mark" aria-hidden="true">&rsaquo;</span>
+              <input
+                className="command-input"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Give an order: search for developers in Marrakech / how many leads do we have / write the letter for CGI"
+                aria-label="Order"
+                disabled={!!running}
+              />
+              <button className="command-go" type="submit" disabled={!!running || !text.trim()}>
+                {running ? 'working' : 'run'}
+              </button>
+            </form>
+            <div className="command-state">
+              {err ? <span className="command-err">{err}</span> : null}
+              {running ? <span className="command-run">{running.text} · the floor is working</span> : null}
+              {answer ? (
+                <span className={answer.ok ? 'command-ok' : 'command-err'}>
+                  {answer.ok ? '' : 'Not run: '}
+                  {answer.result}
+                  {answer.held ? <em className="command-held"> {answer.held}</em> : null}
+                </span>
+              ) : null}
+              {!running && !answer && !err ? (
+                <span className="command-hint">Atlas reads the order, hands it to the seat that owns it, and the result lands on that desk.</span>
+              ) : null}
+            </div>
+          </div>
+
           <svg className="floor" viewBox="0 0 1200 520" preserveAspectRatio="none" aria-hidden="true">
             {WIRES.map((w) => {
               const dest = desks.find((d) => d.id === w.hot);
-              const cls = 'wire' + (dest && dest.hot ? ' hot' : '');
+              const litNow = (running && running.roleId === w.hot) || (answer && answer.roleId === w.hot);
+              const cls = 'wire' + ((dest && dest.hot) || litNow ? ' hot' : '');
               return (
                 <g key={w.id}>
                   <path d={w.d} className={cls} vectorEffect="non-scaling-stroke" />
@@ -139,7 +228,9 @@ export default function Office({ engine, onOpen }) {
           {desks.map((d) => (
             <button
               key={d.id}
-              className={'seat' + (d.head ? ' seat-head' : '') + (d.hot ? ' hot' : '')}
+              className={'seat' + (d.head ? ' seat-head' : '') + (d.hot ? ' hot' : '') +
+                (running && running.roleId === d.id ? ' busy' : '') +
+                (answer && answer.roleId === d.id ? ' answered' : '')}
               style={{ left: d.x + '%', top: d.y + 'px', width: d.w + '%' }}
               onClick={() => onOpen(d.module)}
               title={'Open ' + d.role + ' records'}
@@ -150,9 +241,19 @@ export default function Office({ engine, onOpen }) {
               </span>
               <span className="desk-edge" />
               <span className="sheet">
-                <span className="sheet-big">{d.big}</span>
-                <span className="sheet-line">{d.line}</span>
+                <span className="sheet-big">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.big : d.big}</span>
+                <span className="sheet-line">{answer && answer.roleId === d.id && answer.sheet ? answer.sheet.line : d.line}</span>
               </span>
+              {(() => {
+                const last = log.find((o) => o.roleId === d.id);
+                if (!last) return null;
+                return (
+                  <span className="desk-log">
+                    {clock(last.createdAt)} · {last.text.length > 42 ? last.text.slice(0, 42) + '…' : last.text} · {last.status}
+                  </span>
+                );
+              })()}
+              {answer && answer.roleId === d.id && answer.held ? <span className="desk-held">{answer.held}</span> : null}
             </button>
           ))}
 

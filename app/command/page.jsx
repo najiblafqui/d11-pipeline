@@ -77,7 +77,7 @@ export default function Command() {
       </header>
 
       {view === 'office' ? (
-        <Office engine={engine} onOpen={(m) => { setModule(m); setView('records'); }} />
+        <Office engine={engine} onOpen={(m) => { setModule(m); setView('records'); }} onRefresh={loadEngine} />
       ) : null}
 
       <div className="records-strip">

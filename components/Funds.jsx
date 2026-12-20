@@ -44,11 +44,13 @@ export default function Funds() {
               'Identity: ' + (f.identity_ok ? 'confirmed on its own page' : 'not confirmed'),
               f.site_evidence ? 'Evidence: ' + f.site_evidence : '',
               'Route: ' + (f.route || 'not read yet') + (f.email ? ' · ' + f.email + ' at ' + f.email_source_url : '') + (f.phone ? ' · ' + f.phone : ''),
-              'Mandate: ' + (f.mandate || 'not read yet'),
-              'Asset class: ' + (f.asset_class || 'unknown'),
-              'Geography: ' + (f.geography || 'unknown'),
+              'Mandate, as its own page words it: ' + (f.mandate || 'not read yet'),
+              'Asset class, derived from keywords on its page: ' + (f.asset_class || 'none found'),
+              'Geography, derived from keywords on its page: ' + (f.geography || 'none found'),
               'Ticket: ' + (f.ticket || 'not published'),
               'What we put in front of them: ' + (f.offer || ''),
+              'Reason to write: ' + (f.outreach_ok ? f.reason : 'none yet — a fund with no specific reason stays a file and no letter is written'),
+              'Letter: ' + (f.outreach_ok ? 'draft to be reviewed before it goes; nothing is sent to a fund without that review' : 'not written'),
             ].filter(Boolean).join('\n')}</pre>
           ) : null}
         </div>

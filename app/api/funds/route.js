@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { sql, ensureDb } from '../../../lib/db';
-import { ensureFunds, checkFund } from '../../../lib/fundcheck';
+import { ensureFunds, checkFund, reasonFor } from '../../../lib/fundcheck';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
@@ -11,7 +11,7 @@ export async function GET() {
     const q = sql();
     await ensureFunds(q);
     const rows = await q`SELECT name, country, category, site, site_title, identity_ok, route, email, email_source_url,
-        form_url, phone, phone_url, mandate, asset_class, geography, ticket, offer, note, site_read_at
+        form_url, phone, phone_url, mandate, asset_class, geography, ticket, offer, note, site_read_at, outreach_ok, reason
       FROM funds ORDER BY identity_ok DESC, name`;
     const counts = await q`SELECT
         count(*)::int AS total,
@@ -37,6 +37,16 @@ export async function POST(request) {
     const k = await q`SELECT value FROM app_meta WHERE key = 'cron_key'`;
     if (!k.length || String(k[0].value) !== key) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
     const n = Math.min(Number(new URL(request.url).searchParams.get('n') || 5), 12);
+    if (new URL(request.url).searchParams.get('recompute')) {
+      const all = await q`SELECT id, geography, asset_class FROM funds`;
+      let ok = 0;
+      for (const f of all) {
+        const rr = await reasonFor(q, f);
+        if (rr.ok) ok++;
+        await q`UPDATE funds SET outreach_ok = ${rr.ok}, reason = ${rr.reason} WHERE id = ${f.id}`;
+      }
+      return NextResponse.json({ recomputed: all.length, withReason: ok });
+    }
     const recheck = new URL(request.url).searchParams.get('recheck');
     const todo = recheck
       ? await q`SELECT id, name, country, category, site FROM funds WHERE email ILIKE '%whistle%' OR email ILIKE '%compliance%' OR email ILIKE '%careers%' ORDER BY name LIMIT ${n}`

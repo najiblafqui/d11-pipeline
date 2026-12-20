@@ -23,6 +23,7 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_read_at timestamptz`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_status text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS email_reason text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS site text DEFAULT ''`;
   await q`CREATE TABLE IF NOT EXISTS sent_letters (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     lead_id uuid,
@@ -95,8 +96,9 @@ export async function GET(request) {
       if (org.length < 3) { await q`UPDATE findings SET status = 'triaged' WHERE id = ${f.id}`; continue; }
       const exists = await q`SELECT id FROM leads WHERE lower(company) = lower(${org}) LIMIT 1`;
       if (!exists.length) {
-        await q`INSERT INTO leads (company, country, stage, next_action, next_date, source_url, finding_id, notes)
-          VALUES (${org}, ${f.country || ''}, 'New', 'Lire la page officielle, identifier la personne, verifier une adresse officielle.', ${addDays(3)}, ${f.source_url}, ${f.id}, ${'Site officiel: ' + (f.summary || '') + ' — trouve par Sage le ' + fr(Date.now())})`;
+        const own = String(f.source_name || '').includes('.') ? 'https://' + String(f.source_name).replace(/^https?:\/\//, '') : '';
+        await q`INSERT INTO leads (company, country, stage, next_action, next_date, source_url, finding_id, notes, site)
+          VALUES (${org}, ${f.country || ''}, 'New', 'Lire la page officielle, identifier la personne, verifier une adresse officielle.', ${addDays(3)}, ${f.source_url}, ${f.id}, ${'Site officiel: ' + (own || 'inconnu') + ' — trouve par Sage le ' + fr(Date.now())}, ${own})`;
         newLeads++;
       }
       await q`UPDATE findings SET status = 'triaged' WHERE id = ${f.id}`;
@@ -124,12 +126,15 @@ export async function GET(request) {
 
     // 2b. VERIFY - does the counterparty publish an address on its own domain? Keep the URL.
     let verified = 0, unpublished = 0;
-    const toCheck = await q`SELECT id, company, source_url FROM leads
-      WHERE coalesce(email_status, '') = '' AND coalesce(source_url, '') <> '' ORDER BY created_at DESC LIMIT 5`;
+    const toCheck = await q`SELECT id, company, source_url, site FROM leads
+      WHERE coalesce(email_status, '') = '' ORDER BY created_at DESC LIMIT 5`;
     for (const l of toCheck) {
       if (Date.now() - started > 34000) break;
       let r;
-      try { r = await verifyAddress(l.source_url); } catch (e) { r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() }; }
+      if (!l.site) r = { status: 'not published', reason: 'no official site recorded for this counterparty', readAt: new Date().toISOString() };
+      else {
+        try { r = await verifyAddress(l.site); } catch (e) { r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() }; }
+      }
       if (r.status === 'verified') {
         verified++;
         await q`UPDATE leads SET email = ${r.email}, email_source_url = ${r.url}, email_source_title = ${r.title || ''},

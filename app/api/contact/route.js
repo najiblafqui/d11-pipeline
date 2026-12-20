@@ -36,6 +36,10 @@ export async function POST(req) {
   if (l.form_status === 'submitted') {
     return NextResponse.json({ refused: 'already submitted', company: l.company }, { status: 409 });
   }
+  if (body.reset) {
+    await q`UPDATE leads SET route = '', email_status = '', form_status = '', form_ref = '', form_at = NULL, email_reason = 'reset for a fresh check', updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, status: 'reset' });
+  }
   if (body.blocked) {
     await q`UPDATE leads SET form_status = 'blocked', form_ref = ${String(body.blocked).slice(0, 240)}, form_at = now(), updated_at = now() WHERE id = ${l.id}`;
     return NextResponse.json({ ok: true, company: l.company, status: 'blocked' });

@@ -48,6 +48,7 @@ async function ensureMail(q) {
   await q`UPDATE leads SET email = '', email_status = '', email_source_url = '', email_source_title = '',
       email_reason = 'cleared: the address was not published on the counterparty own site'
     WHERE coalesce(site, '') <> '' AND coalesce(email_source_url, '') <> ''
+      AND email_status = 'verified'
       AND position(regexp_replace(regexp_replace(site, '^https?://', ''), '/.*$', '') in email_source_url) = 0`;
   await q`CREATE TABLE IF NOT EXISTS sent_letters (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -165,7 +166,7 @@ export async function GET(request) {
           if (!r) r = got;
           if (got.status === 'verified') { r = got; break; }
           // a brand domain only counts when the page names the company
-          if (c !== l.site && got.named) { r = got; break; }
+          if (c !== l.site && got.named) { r = got; await q`UPDATE leads SET site = ${c} WHERE id = ${l.id}`; break; }
         } catch (e) {
           if (!r) r = { status: 'not published', reason: 'check failed: ' + e.message, readAt: new Date().toISOString() };
         }
@@ -276,8 +277,9 @@ export async function GET(request) {
     const phoneOnly = routes[0].phone_n;
     const unreachable = routes[0].none_n;
     lines.push('CONTACTED: ' + contactedEmail + ' by email today, ' + contactedForm + ' by form, ' + phoneOnly + ' with only a published number to call, ' + unreachable + ' unreachable.');
-    lines.push('ADDRESSES: ' + addrVerified[0].n + ' counterparties have an address published on their own site, with the URL recorded; ' +
-      addrNone[0].n + ' publish none and stay uncontactable; ' + addrTodo[0].n + ' still to check.');
+    lines.push('ADDRESSES: ' + addrVerified[0].n + ' publish a mailbox on their own site, with the URL and read date recorded; ' +
+      routes[0].form_n + ' publish a contact form and no mailbox; ' + routes[0].phone_n + ' publish only a number; ' +
+      addrTodo[0].n + ' still to check.');
     lines.push('NEEDS YOU: ' + (needs.length ? needs.join(', ') + '. Nothing else is open.' :
       'none. No identity check, no payment or credit, no contract or signature with a new party is open.'));
     const decision = readyToSend.length

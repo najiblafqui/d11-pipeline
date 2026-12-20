@@ -279,7 +279,7 @@ td.overdue { color: var(--late); }
   .top { flex-direction: column; align-items: flex-start; }
 }
 
-/* ---- The office: flat 2D room, desks, gold floor ---- */
+/* ---- The office: a room, not a grid. Desks placed in one space, gold floor lines between them. ---- */
 .office { margin-top: 18px; }
 .room {
   position: relative;
@@ -287,7 +287,7 @@ td.overdue { color: var(--late); }
   background:
     radial-gradient(120% 80% at 50% -10%, rgba(201,162,39,.07), transparent 62%),
     linear-gradient(180deg, #080706, #060505);
-  padding: 16px 20px 24px;
+  padding: 16px 20px 0;
 }
 .room-head {
   display: flex; justify-content: space-between; align-items: baseline; gap: 16px;
@@ -295,37 +295,55 @@ td.overdue { color: var(--late); }
   border-bottom: 1px solid var(--hair); padding-bottom: 10px;
 }
 .room-note { letter-spacing: .12em; text-transform: none; font-size: 11px; color: var(--sand-dim); opacity: .8; }
-.desk-grid { display: grid; grid-template-columns: repeat(4, 1fr); }
-.desk {
-  appearance: none; text-align: left; background: transparent; border: 0;
-  border-left: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
-  padding: 16px 16px 18px; display: flex; flex-direction: column; gap: 3px;
-  cursor: pointer; color: var(--sand); font-family: var(--font-ui); transition: background .15s ease;
+.room-space { position: relative; height: 640px; margin-top: 8px; }
+.floor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.wire { stroke: rgba(201,162,39,.22); stroke-width: 1; fill: none; }
+.wire.hot { stroke: rgba(233,201,121,.85); }
+.wire.thin { stroke-dasharray: 2 5; stroke: rgba(201,162,39,.15); }
+.seat {
+  position: absolute; appearance: none; background: transparent; border: 0; padding: 0;
+  text-align: left; cursor: pointer; color: var(--sand); font-family: var(--font-ui);
+  display: flex; flex-direction: column;
 }
-.desk:hover { background: rgba(201,162,39,.055); }
-.desk:focus-visible { outline: 1px solid var(--gold); outline-offset: -1px; }
-.seat-head {
-  grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--hair);
-  background: linear-gradient(180deg, rgba(201,162,39,.07), transparent 72%);
-  flex-direction: row; align-items: baseline; flex-wrap: wrap; gap: 6px 18px;
+.seat:focus-visible { outline: 1px solid var(--gold); outline-offset: 6px; }
+.plate { display: flex; flex-direction: column; gap: 2px; }
+.plate-role { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: var(--sand-dim); }
+.plate-name { font-family: var(--font-display); font-size: 30px; line-height: 1; color: var(--gold-hi); }
+.seat-head .plate-name { font-size: 38px; }
+.desk-edge {
+  position: relative; display: block; height: 1px; margin-top: 9px; width: 100%;
+  background: linear-gradient(90deg, var(--hair-strong), rgba(201,162,39,.04));
 }
-.seat-back { grid-column: span 2; }
-.desk-role { font-size: 9px; letter-spacing: .26em; text-transform: uppercase; color: var(--sand-dim); }
-.desk-name { font-family: var(--font-display); font-size: 30px; line-height: 1.05; color: var(--gold-hi); }
-.seat-head .desk-name { font-size: 34px; }
-.desk-big { font-family: var(--font-display); font-size: 19px; color: var(--gold); margin-top: 7px; }
-.desk-line { font-size: 12px; line-height: 1.45; color: var(--sand); opacity: .82; }
-.floor-line {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--hair-strong) 8%, var(--hair-strong) 92%, transparent);
+.desk-edge::after {
+  content: ''; position: absolute; right: -1px; top: -2px; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--gold); opacity: .45;
 }
-.counters {
-  display: flex; flex-wrap: wrap; gap: 10px 30px; align-items: baseline;
-  border-top: 1px solid var(--hair); margin-top: 14px; padding: 14px 20px 4px;
+.seat.hot .desk-edge::after { opacity: 1; box-shadow: 0 0 9px rgba(233,201,121,.75); }
+.sheet {
+  display: flex; flex-direction: column; gap: 4px; margin-top: 10px; padding: 10px 12px 11px;
+  border-top: 1px solid var(--hair);
+  background: linear-gradient(180deg, rgba(201,162,39,.045), transparent 88%);
+  transition: background .15s ease;
 }
-.counter { display: flex; align-items: baseline; gap: 8px; }
-.counter-n { font-family: var(--font-display); font-size: 18px; color: var(--gold); }
-.counter-l { font-size: 9px; letter-spacing: .24em; text-transform: uppercase; color: var(--sand-dim); }
+.seat:hover .sheet { background: rgba(201,162,39,.075); }
+.sheet-big { font-family: var(--font-display); font-size: 19px; color: var(--gold); }
+.sheet-line { font-size: 11.5px; line-height: 1.42; color: var(--sand); opacity: .8; }
+.threshold {
+  position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%);
+  width: 150px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-hi), transparent);
+  box-shadow: 0 0 12px rgba(201,162,39,.35);
+}
+.threshold span {
+  position: absolute; left: 50%; transform: translateX(-50%); top: 9px;
+  font-size: 8px; letter-spacing: .34em; color: var(--sand-dim);
+}
+.floor-counters {
+  display: flex; flex-wrap: wrap; gap: 6px 24px; align-items: baseline;
+  padding: 14px 20px 6px; border-top: 1px solid var(--hair);
+}
+.engraved { font-size: 9.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--sand-dim); opacity: .8; }
+.engraved b { color: var(--gold); font-family: var(--font-display); font-size: 12.5px; letter-spacing: 0; margin-right: 4px; }
 .records-strip {
   display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: baseline;
   margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--hair);
@@ -337,14 +355,29 @@ td.overdue { color: var(--late); }
 }
 .records-strip button.on { color: var(--gold-hi); border-bottom-color: var(--gold); }
 .records-strip button:hover { color: var(--sand); }
+
+/* Phone: same room, walked top to bottom - one connector line down the left. */
 @media (max-width: 820px) {
-  .room { padding: 14px 14px 18px; }
-  .desk-grid { grid-template-columns: 1fr; }
-  .seat-head { flex-direction: column; align-items: flex-start; gap: 4px; }
-  .seat-back { grid-column: auto; }
-  .desk { border-left: 0; padding: 14px 12px 16px; }
-  .desk-name, .seat-head .desk-name { font-size: 26px; }
-  .desk-big { font-size: 17px; }
-  .counters { gap: 8px 22px; padding: 12px 12px 2px; }
+  .room { padding: 14px 14px 0; }
   .room-note { display: none; }
+  .room-space {
+    height: auto; display: flex; flex-direction: column; gap: 26px;
+    padding: 14px 0 34px 22px;
+  }
+  .room-space::before {
+    content: ''; position: absolute; left: 7px; top: 12px; bottom: 40px; width: 1px;
+    background: linear-gradient(180deg, transparent, var(--hair-strong) 6%, var(--hair-strong) 94%, transparent);
+  }
+  .floor { display: none; }
+  .seat { position: relative !important; width: 100% !important; left: auto !important; top: auto !important; }
+  .seat::before {
+    content: ''; position: absolute; left: -18px; top: 8px; width: 5px; height: 5px;
+    border-radius: 50%; background: var(--gold); opacity: .5;
+  }
+  .seat.hot::before { opacity: 1; box-shadow: 0 0 9px rgba(233,201,121,.75); }
+  .plate-name { font-size: 26px; }
+  .seat-head .plate-name { font-size: 30px; }
+  .threshold { position: static; transform: none; margin: 4px 0 0 -22px; width: 150px; }
+  .floor-counters { gap: 6px 18px; padding: 12px 2px 4px; }
+  .engraved { font-size: 8.5px; letter-spacing: .16em; }
 }

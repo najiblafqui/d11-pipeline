@@ -482,3 +482,7 @@ td.overdue { color: var(--late); }
   .sheet-line { display: block; overflow: visible; }
   .desk-log { white-space: normal; overflow: visible; }
 }
+
+/* Held item stays one line on the sheet, so it never runs into the desk below. */
+.desk-held { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+@media (max-width: 820px) { .desk-held { white-space: normal; overflow: visible; } }

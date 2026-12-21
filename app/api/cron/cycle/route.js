@@ -38,6 +38,9 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone_url text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS route text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS delivery_status text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_status text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_note text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_at timestamptz`;
 
   // A lead's own site comes from the official source it was found on, never from the page that mentioned it.
   for (const src of COUNTERPARTY_SOURCES) {
@@ -308,6 +311,7 @@ export async function GET(request) {
         count(*) FILTER (WHERE form_status = 'submitted')::int AS form_sent
       FROM leads`;
     const formsToday = await q`SELECT count(*)::int AS n FROM leads WHERE form_status = 'submitted' AND form_at >= date_trunc('day', now())`;
+    const repliedToday = await q`SELECT count(*)::int AS n FROM leads WHERE reply_status <> '' AND reply_at >= date_trunc('day', now())`;
     const contactedEmail = sentToday.length;
     const contactedForm = formsToday[0].n;
     const phoneOnly = routes[0].phone_n;

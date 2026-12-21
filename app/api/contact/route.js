@@ -19,7 +19,7 @@ export async function GET(req) {
   const url = new URL(req.url);
   if (!(await allowed(url.searchParams.get('key') || ''))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const q = sql();
-  const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason, delivery_status
+  const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason, delivery_status, reply_status, reply_note, reply_at
     FROM leads ORDER BY route NULLS LAST, company`;
   return NextResponse.json({ count: rows.length, formNote: FORM_NOTE, leads: rows });
 }
@@ -36,6 +36,15 @@ export async function POST(req) {
   const want = norm(company);
   const l = all.find((r) => norm(r.company).includes(want)) || null;
   if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.reply) {
+    await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_status text DEFAULT ''`;
+    await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_note text DEFAULT ''`;
+    await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_at timestamptz`;
+    await q`UPDATE leads SET reply_status = ${String(body.reply.status || 'replied').slice(0, 20)},
+        reply_note = ${String(body.reply.note || '').slice(0, 400)}, reply_at = now(), updated_at = now()
+      WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, reply: body.reply.status || 'replied' });
+  }
   if (body.delivery) {
     // What the mail system said about a letter that was sent: delivered, bounced, delayed, or no signal.
     await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS delivery_status text DEFAULT ''`;

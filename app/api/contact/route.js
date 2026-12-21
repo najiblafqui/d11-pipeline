@@ -29,6 +29,19 @@ export async function POST(req) {
   if (!(await allowed(url.searchParams.get('key') || ''))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const body = await req.json().catch(() => ({}));
   const company = String(body.company || '').trim();
+
+  // A counterparty found by hand, recorded with its evidence, before any letter exists.
+  if (body.create) {
+    const q0 = sql();
+    const rows0 = await q0`INSERT INTO leads (company, country, sector, stage, next_action, next_date, owner, source_url, notes, site, route, phone, phone_url, email_reason)
+      VALUES (${company}, ${String(body.country || '')}, ${String(body.sector || '')}, 'New',
+              ${String(body.next_action || 'Decider du canal: aucun email publie, ecrire par courrier')}, current_date + 2, 'Forge',
+              ${String(body.site || '')}, ${String(body.notes || '')}, ${String(body.site || '')},
+              ${String(body.route || 'none')}, ${String(body.phone || '')}, ${String(body.phone_url || '')},
+              ${String(body.reason || '')})
+      RETURNING id, company, route, phone`;
+    return NextResponse.json({ ok: true, created: rows0[0] }, { status: 201 });
+  }
   if (!company) return NextResponse.json({ error: 'company required' }, { status: 400 });
   const q = sql();
   const norm = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

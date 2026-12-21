@@ -19,7 +19,7 @@ export async function GET(req) {
   const url = new URL(req.url);
   if (!(await allowed(url.searchParams.get('key') || ''))) return NextResponse.json({ error: 'forbidden' }, { status: 403 });
   const q = sql();
-  const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason
+  const rows = await q`SELECT company, route, email, email_source_url, form_url, form_title, form_status, form_ref, form_at, phone, phone_url, email_reason, delivery_status
     FROM leads ORDER BY route NULLS LAST, company`;
   return NextResponse.json({ count: rows.length, formNote: FORM_NOTE, leads: rows });
 }

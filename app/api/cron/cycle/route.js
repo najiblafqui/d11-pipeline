@@ -209,6 +209,7 @@ export async function GET(request) {
     } catch (e) {}
     const fcounts = await q`SELECT count(*)::int AS total,
         count(*) FILTER (WHERE track = 'private')::int AS priv,
+        count(*) FILTER (WHERE track = 'sovereign')::int AS sovereign_n,
         count(*) FILTER (WHERE identity_ok)::int AS ok,
         count(*) FILTER (WHERE route = 'email')::int AS mail,
         count(*) FILTER (WHERE route = 'form')::int AS form,
@@ -266,7 +267,14 @@ export async function GET(request) {
       if (/qualif/.test(x)) return 2;
       return 1;
     };
-    const ranked = ready.map((l) => ({
+    const seenCo = new Set();
+    const readyUnique = ready.filter((l) => {
+      const k = String(l.company || '').trim().toLowerCase();
+      if (seenCo.has(k)) return false;
+      seenCo.add(k);
+      return true;
+    });
+    const ranked = readyUnique.map((l) => ({
       company: l.company,
       score: stageWeight(l.stage) * 2 + (l.contact ? 4 : 0) + (l.source_url ? 3 : 0) +
         Math.min(Number(l.finds) || 0, 3) + (String(l.notes || '').length > 20 ? 1 : 0),

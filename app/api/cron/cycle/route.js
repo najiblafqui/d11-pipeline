@@ -37,6 +37,7 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone_url text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS route text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS delivery_status text DEFAULT ''`;
 
   // A lead's own site comes from the official source it was found on, never from the page that mentioned it.
   for (const src of COUNTERPARTY_SOURCES) {

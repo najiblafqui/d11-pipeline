@@ -29,7 +29,7 @@ export default function Addresses({ leads }) {
       </div>
       {byMail.map((l) => (
         <Row key={l.id} l={l} to={l.email} src={l.emailSourceUrl}
-          meta={l.emailReadAt ? 'read ' + day(l.emailReadAt) : ''} />
+          meta={(l.deliveryStatus ? l.deliveryStatus + ' · ' : '') + (l.emailReadAt ? 'read ' + day(l.emailReadAt) : '')} />
       ))}
       {byForm.map((l) => (
         <Row key={l.id} l={l} src={l.formUrl}

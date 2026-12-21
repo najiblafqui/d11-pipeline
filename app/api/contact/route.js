@@ -36,6 +36,13 @@ export async function POST(req) {
   const want = norm(company);
   const l = all.find((r) => norm(r.company).includes(want)) || null;
   if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.delivery) {
+    // What the mail system said about a letter that was sent: delivered, bounced, delayed, or no signal.
+    await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS delivery_status text DEFAULT ''`;
+    const st = String(body.delivery).slice(0, 20);
+    await q`UPDATE leads SET delivery_status = ${st}, email_reason = ${String(body.note || '').slice(0, 240)}, updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, delivery: st });
+  }
   if (body.clearform) {
     await q`UPDATE leads SET form_status = '', form_ref = '', form_at = NULL, updated_at = now() WHERE id = ${l.id}`;
     return NextResponse.json({ ok: true, company: l.company, status: 'form record cleared' });

@@ -35,6 +35,7 @@ export async function POST(req) {
     try {
       const q0 = sql();
       const inTwoDays = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+      await q0`ALTER TABLE leads ADD COLUMN IF NOT EXISTS sector text DEFAULT ''`;
       const rows0 = await q0`INSERT INTO leads (company, country, sector, stage, next_action, next_date, owner, source_url, notes, site, route, phone, phone_url, email_reason)
         VALUES (${company}, ${String(body.country || '')}, ${String(body.sector || '')}, 'New',
                 ${String(body.next_action || 'Decider du canal: aucun email publie, ecrire par courrier')}, ${inTwoDays}, 'Forge',

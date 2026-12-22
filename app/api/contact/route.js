@@ -56,6 +56,13 @@ export async function POST(req) {
   const want = norm(company);
   const l = all.find((r) => norm(r.company).includes(want)) || null;
   if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.unroute) {
+    // No usable way in: keep the evidence of what was tried, and stop counting the address as a route.
+    await q`UPDATE leads SET route = ${String(body.unroute) || 'none'}, email = '', email_source_url = '',
+        email_source_title = '', email_status = 'not published', email_reason = ${String(body.reason || '').slice(0, 400)},
+        delivery_status = ${String(body.delivery || 'bounced')}, updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, route: body.unroute || 'none' });
+  }
   if (body.reply) {
     await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_status text DEFAULT ''`;
     await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_note text DEFAULT ''`;

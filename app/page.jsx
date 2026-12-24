@@ -11,13 +11,15 @@ const STAGES = [
   'Founder Decision',
   'Won',
   'Lost',
+  'Rejected',
 ];
 
-const BRANDS = ['D11', 'Omega Seventh'];
+const MARKETS = ['Morocco', 'Africa', 'Dubai & UAE', 'International Markets'];
 
 function money(n) {
   if (!n && n !== 0) return '—';
-  return '$' + Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
+  if (!n) return '—';
+  return Number(n).toLocaleString('en-US', { maximumFractionDigits: 0 });
 }
 
 function todayISO() {
@@ -35,9 +37,7 @@ function emptyForm() {
   return {
     company: '',
     contact: '',
-    email: '',
-    phone: '',
-    brand: 'D11',
+    market: '',
     stage: 'Discovery',
     value: '',
     source: '',
@@ -50,7 +50,7 @@ function emptyForm() {
 export default function Page() {
   const [rows, setRows] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [brand, setBrand] = useState('All');
+  const [market, setMarket] = useState('All');
   const [stage, setStage] = useState('All');
   const [q, setQ] = useState('');
   const [view, setView] = useState('board');
@@ -80,20 +80,21 @@ export default function Page() {
     if (!rows) return [];
     const needle = q.trim().toLowerCase();
     return rows.filter((r) => {
-      if (brand !== 'All' && r.brand !== brand) return false;
+      if (market !== 'All' && r.market !== market) return false;
       if (stage !== 'All' && r.stage !== stage) return false;
       if (!needle) return true;
-      return [r.company, r.contact, r.email, r.source, r.nextAction, r.notes]
+      return [r.company, r.contact, r.market, r.source, r.nextAction, r.notes]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
         .includes(needle);
     });
-  }, [rows, brand, stage, q]);
+  }, [rows, market, stage, q]);
 
   const stats = useMemo(() => {
-    const open = filtered.filter((r) => r.stage !== 'Won' && r.stage !== 'Lost');
-    const pipeline = open.reduce((s, r) => s + (Number(r.value) || 0), 0);
+    const open = filtered.filter((r) => r.stage !== 'Won' && r.stage !== 'Lost' && r.stage !== 'Rejected');
+    const valued = open.filter((r) => Number(r.value) > 0);
+    const pipeline = valued.reduce((s, r) => s + Number(r.value), 0);
     const dueWeek = open.filter((r) => {
       const d = daysFromToday(r.nextDate);
       return d !== null && d >= 0 && d <= 7;
@@ -102,7 +103,7 @@ export default function Page() {
       const d = daysFromToday(r.nextDate);
       return d !== null && d < 0;
     }).length;
-    return { pipeline, openCount: open.length, dueWeek, overdue };
+    return { pipeline, valuedCount: valued.length, openCount: open.length, dueWeek, overdue };
   }, [filtered]);
 
   function openNew() {
@@ -112,7 +113,7 @@ export default function Page() {
   }
 
   function openEdit(row) {
-    setForm({ ...emptyForm(), ...row, value: row.value ?? '' });
+    setForm({ ...emptyForm(), ...row, value: row.value || '' });
     setEditing({ id: row.id });
     setErr('');
   }
@@ -136,7 +137,11 @@ export default function Page() {
         }
       );
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save.');
+      if (!res.ok) {
+        throw new Error(data.error === 'validation'
+          ? Object.values(data.fields || {}).join(' · ')
+          : (data.error || 'Could not save.'));
+      }
       setEditing(null);
       await load();
     } catch (e) {
@@ -148,7 +153,7 @@ export default function Page() {
 
   async function remove() {
     if (!editing || !editing.id) return;
-    if (!window.confirm('Delete this opportunity?')) return;
+    if (!window.confirm('Delete this opportunity? It is the same record the Command Center holds.')) return;
     setBusy(true);
     try {
       const res = await fetch('/api/opportunities/' + editing.id, { method: 'DELETE' });
@@ -160,23 +165,6 @@ export default function Page() {
       await load();
     } catch (e) {
       setErr(e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function deleteSamples() {
-    if (!window.confirm('Delete all sample rows? Your real opportunities are kept.')) return;
-    setBusy(true);
-    try {
-      const res = await fetch('/api/opportunities?sample=1', { method: 'DELETE' });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || 'Could not delete the samples.');
-      }
-      await load();
-    } catch (e) {
-      setLoadError(e.message);
     } finally {
       setBusy(false);
     }
@@ -202,8 +190,6 @@ export default function Page() {
     return map;
   }, [filtered]);
 
-  const sampleCount = (rows || []).filter((r) => r.sample).length;
-
   return (
     <div className="wrap">
       <header className="top">
@@ -214,7 +200,7 @@ export default function Page() {
             <div className="sub">Opportunities &amp; contacts — D11 Group · Omega Seventh</div>
           </div>
         </div>
-        <span className="badge-proto">v0.2 · shared database</span>
+        <span className="badge-proto">v0.3 · the Command Center&apos;s own records</span>
       </header>
 
       {loadError && (
@@ -225,24 +211,15 @@ export default function Page() {
         </div>
       )}
 
-      {sampleCount > 0 && (
-        <div className="sample-banner">
-          <span>
-            <strong>Sample data only.</strong> {sampleCount} demo rows marked
-            &quot;sample&quot; so you can see the board working. Delete them all when you
-            start with real companies. Nothing here was verified.
-          </span>
-          <div style={{ flex: 1 }} />
-          <button className="btn small" onClick={deleteSamples} disabled={busy}>
-            Delete all samples
-          </button>
-        </div>
-      )}
-
       <section className="stats">
         <div className="stat">
           <div className="k">Open pipeline</div>
-          <div className="v gold">{money(stats.pipeline)}</div>
+          <div className="v gold">{stats.valuedCount ? money(stats.pipeline) : '—'}</div>
+          <div className="muted small">
+            {stats.valuedCount
+              ? stats.valuedCount + ' deal' + (stats.valuedCount === 1 ? '' : 's') + ' with a recorded value'
+              : 'no value recorded on any open deal'}
+          </div>
         </div>
         <div className="stat">
           <div className="k">Open opportunities</div>
@@ -270,11 +247,11 @@ export default function Page() {
           />
         </div>
         <div className="field">
-          <label>Brand</label>
-          <select value={brand} onChange={(e) => setBrand(e.target.value)}>
+          <label>Market</label>
+          <select value={market} onChange={(e) => setMarket(e.target.value)}>
             <option>All</option>
-            {BRANDS.map((b) => (
-              <option key={b}>{b}</option>
+            {MARKETS.map((m) => (
+              <option key={m}>{m}</option>
             ))}
           </select>
         </div>
@@ -334,15 +311,10 @@ export default function Page() {
                   const d = daysFromToday(r.nextDate);
                   return (
                     <div className="card" key={r.id} onClick={() => openEdit(r)}>
-                      <div className="co">
-                        {r.company}
-                        {r.sample && <span className="tag sample">sample</span>}
-                      </div>
+                      <div className="co">{r.company}</div>
                       {r.contact && <div className="contact">{r.contact}</div>}
                       <div className="row">
-                        <span className={'tag ' + (r.brand === 'D11' ? 'd11' : 'omega')}>
-                          {r.brand}
-                        </span>
+                        {r.market ? <span className="tag d11">{r.market}</span> : <span />}
                         <span className="val">{money(r.value)}</span>
                       </div>
                       <div className="next">
@@ -369,9 +341,9 @@ export default function Page() {
           <table>
             <thead>
               <tr>
-                <th>Company</th>
-                <th>Contact</th>
-                <th>Brand</th>
+                <th>Opportunity</th>
+                <th>Counterparty</th>
+                <th>Market</th>
                 <th>Stage</th>
                 <th>Value</th>
                 <th>Source</th>
@@ -391,11 +363,9 @@ export default function Page() {
                 const d = daysFromToday(r.nextDate);
                 return (
                   <tr key={r.id} onClick={() => openEdit(r)}>
-                    <td>
-                      {r.company} {r.sample && <span className="tag sample">sample</span>}
-                    </td>
+                    <td>{r.company}</td>
                     <td>{r.contact || '—'}</td>
-                    <td>{r.brand}</td>
+                    <td>{r.market || '—'}</td>
                     <td>{r.stage}</td>
                     <td className="num">{money(r.value)}</td>
                     <td>{r.source || '—'}</td>
@@ -417,56 +387,40 @@ export default function Page() {
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <h2>{editing.id ? 'Edit opportunity' : 'New opportunity'}</h2>
             <div className="hint">
-              Saved to the shared database — it shows on every device you open this on.
+              One record, shared: what you save here is the same opportunity the Command Center shows.
             </div>
 
             <div className="grid2">
               <div className="field">
-                <label>Company *</label>
+                <label>Opportunity *</label>
                 <input
                   type="text"
                   value={form.company}
                   onChange={(e) => setForm({ ...form, company: e.target.value })}
-                  placeholder="Company name"
+                  placeholder="What the deal is"
                 />
               </div>
               <div className="field">
-                <label>Contact name</label>
+                <label>Counterparty</label>
                 <input
                   type="text"
                   value={form.contact}
                   onChange={(e) => setForm({ ...form, contact: e.target.value })}
-                  placeholder="Who you deal with"
+                  placeholder="Company or person on the other side"
                 />
               </div>
               <div className="field">
-                <label>Email</label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="name@company.com"
-                />
-              </div>
-              <div className="field">
-                <label>Phone</label>
+                <label>Market</label>
                 <input
                   type="text"
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                  placeholder="+..."
+                  value={form.market}
+                  onChange={(e) => setForm({ ...form, market: e.target.value })}
+                  placeholder="Morocco, Africa, Dubai & UAE…"
+                  list="markets"
                 />
-              </div>
-              <div className="field">
-                <label>Brand</label>
-                <select
-                  value={form.brand}
-                  onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                >
-                  {BRANDS.map((b) => (
-                    <option key={b}>{b}</option>
-                  ))}
-                </select>
+                <datalist id="markets">
+                  {MARKETS.map((m) => <option key={m} value={m} />)}
+                </datalist>
               </div>
               <div className="field">
                 <label>Stage</label>
@@ -480,12 +434,12 @@ export default function Page() {
                 </select>
               </div>
               <div className="field">
-                <label>Value (USD)</label>
+                <label>Value (recorded)</label>
                 <input
                   type="number"
                   value={form.value}
                   onChange={(e) => setForm({ ...form, value: e.target.value })}
-                  placeholder="0"
+                  placeholder="Leave empty when no value is agreed"
                 />
               </div>
               <div className="field">
@@ -494,7 +448,7 @@ export default function Page() {
                   type="text"
                   value={form.source}
                   onChange={(e) => setForm({ ...form, source: e.target.value })}
-                  placeholder="Referral, LinkedIn, inbound…"
+                  placeholder="Tender notice, referral, research…"
                 />
               </div>
               <div className="field">
@@ -546,8 +500,8 @@ export default function Page() {
       )}
 
       <footer style={{ marginTop: 28, color: '#6b675f', fontSize: 12.5 }}>
-        D11 Pipeline · v0.2 · rows live in Postgres, so phone and laptop show the same board ·
-        black &amp; gold
+        D11 Pipeline · v0.3 · every row is a Command Center record in Postgres, so phone and
+        laptop show the same board · black &amp; gold
       </footer>
     </div>
   );

@@ -9,10 +9,12 @@ import Addresses from '../../components/Addresses';
 import Editor from '../../components/Editor';
 import PartnerFiles from '../../components/PartnerFiles';
 import Funds from '../../components/Funds';
+import Contacts from '../../components/Contacts';
 
 const MODULES = [
   ['employees', 'Employees'],
   ['crm', 'CRM & Partners'],
+  ['contacts', 'People'],
   ['projects', 'Projects'],
   ['opportunities', 'Opportunities'],
   ['knowledge', 'Knowledge Base'],
@@ -33,6 +35,7 @@ export default function Command() {
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(null); // {module, record|null}
   const [history, setHistory] = useState({});
+  const [people, setPeople] = useState({});
 
   const loadCounts = useCallback(async () => {
     try {
@@ -41,11 +44,32 @@ export default function Command() {
       if (!res.ok) throw new Error(d.error || 'failed');
       setCounts(d.counts || []);
     } catch (e) { setErr(e.message); }
+    try {
+      const res = await fetch('/api/contacts?counts=1', { cache: 'no-store' });
+      const d = await res.json();
+      const map = {};
+      (d.counts || []).forEach((c) => { map[c.company_id] = c.n; });
+      setPeople(map);
+    } catch (e) { /* the People counts are a nicety; the module still loads */ }
   }, []);
 
   const loadModule = useCallback(async (m) => {
     setRecords(null);
     try {
+      if (m === 'contacts') {
+        const res = await fetch('/api/contacts', { cache: 'no-store' });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error || 'failed');
+        setRecords((d.contacts || []).map((c) => ({
+          id: c.id,
+          module: 'contacts',
+          title: c.name,
+          subtitle: [c.company, c.roleTitle].filter(Boolean).join(' · '),
+          status: c.status || '',
+          data: { email: c.email, phone: c.phone, company: c.company, notes: c.notes },
+        })));
+        return;
+      }
       const res = await fetch('/api/cc?module=' + m, { cache: 'no-store' });
       const d = await res.json();
       if (!res.ok) throw new Error(d.error || 'failed');
@@ -77,7 +101,14 @@ export default function Command() {
   useEffect(() => { loadCounts(); loadEngine(); }, [loadCounts, loadEngine]);
   useEffect(() => { loadModule(module); }, [module, loadModule]);
 
-  const countOf = (m) => (counts === null ? '—' : ((counts.find((c) => c.module === m) || {}).n || 0));
+  const countOf = (m) => {
+    if (m === 'contacts') {
+      if (counts === null) return '—';
+      return Object.values(people).reduce((s, n) => s + Number(n || 0), 0);
+    }
+    return counts === null ? '—' : ((counts.find((c) => c.module === m) || {}).n || 0);
+  };
+  const peopleOf = (id) => Number(people[id] || 0);
 
   return (
     <div className="wrap">
@@ -140,7 +171,7 @@ export default function Command() {
 
       {view === 'records' && module === 'engine' ? <Engine data={engine} /> : null}
 
-      {view === 'records' && module !== 'engine' ? (
+      {view === 'records' && module !== 'engine' && module !== 'contacts' ? (
         <div className="add-row">
           <button className="btn gold" onClick={() => setEditing({ module, record: null })}>+ Add {(MODULES.find(([id]) => id === module) || [,'record'])[1]}</button>
         </div>
@@ -168,7 +199,13 @@ export default function Command() {
                 <span className={r.status === 'active' ? 'gold-text' : 'muted'}>{r.status || 'unknown'}</span>
                 {r.module === 'employees' ? ' · engine: ' + ((r.data && r.data.runtime_provider) || 'not connected') : (r.subtitle ? ' · ' + r.subtitle : '')}
               </div>
-              {open === r.id ? <pre className="draft">{JSON.stringify(r.data, null, 1)}</pre> : null}
+              {module === 'crm' ? (
+                <div className="muted small">
+                  {peopleOf(r.id)} {peopleOf(r.id) === 1 ? 'person' : 'people'} under this company
+                </div>
+              ) : null}
+              {module === 'crm' && open === r.id ? <Contacts companyId={r.id} /> : null}
+              {open === r.id && module !== 'crm' ? <pre className="draft">{JSON.stringify(r.data, null, 1)}</pre> : null}
               {open === r.id && (history[r.id] || []).length ? (
                 <div className="hist">
                   {(history[r.id] || []).map((h) => (
@@ -193,7 +230,7 @@ export default function Command() {
                   {r.status === 'active' ? 'Set standby' : 'Activate'}
                 </button>
               ) : null}
-              {module !== 'engine' ? (
+              {module !== 'engine' && module !== 'contacts' ? (
                 <button className="btn small" onClick={() => setEditing({ module: r.module || module, record: r })}>Edit</button>
               ) : null}
               <button className="btn small" onClick={() => { const n = open === r.id ? null : r.id; setOpen(n); if (n) loadHistory(r.id); }}>

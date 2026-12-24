@@ -600,3 +600,12 @@ td.overdue { color: var(--late); }
   .sheet-body { padding-bottom: 90px; }
   .sheet-actions { position: sticky; bottom: 0; background: #0d0d0d; }
 }
+
+/* People under a company: the contacts table, one company to many people. */
+.people { margin: 10px 0 4px; border-left: 1px solid rgba(198,164,88,.3); padding-left: 12px; }
+.people-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+.people-label { font-size: 10px; letter-spacing: .18em; color: var(--gold); }
+.person { padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.04); }
+.person-name { font-size: 14px; color: #efe9dc; }
+.person-form { display: grid; gap: 6px; margin-top: 8px; max-width: 420px; }
+.person-form input { width: 100%; }

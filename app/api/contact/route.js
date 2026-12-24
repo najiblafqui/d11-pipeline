@@ -56,6 +56,14 @@ export async function POST(req) {
   const want = norm(company);
   const l = all.find((r) => norm(r.company).includes(want)) || null;
   if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.sent) {
+    // A letter that actually left: keep its id so the panel and the brief can prove it.
+    const v = body.sent;
+    await q`INSERT INTO sent_letters (company, email, subject, message_id, sent_at)
+      VALUES (${String(v.company || company)}, ${String(v.email || '')}, ${String(v.subject || '')},
+              ${String(v.messageId || '')}, ${v.sentAt || new Date().toISOString()})`;
+    return NextResponse.json({ ok: true, company: v.company || company, messageId: v.messageId || '' });
+  }
   if (body.unroute) {
     // No usable way in: keep the evidence of what was tried, and stop counting the address as a route.
     await q`UPDATE leads SET route = ${String(body.unroute) || 'none'}, email = '', email_source_url = '',

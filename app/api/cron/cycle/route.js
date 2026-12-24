@@ -38,6 +38,7 @@ async function ensureMail(q) {
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone_url text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS route text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS delivery_status text DEFAULT ''`;
+  await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS outreach_hold text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_status text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_note text DEFAULT ''`;
   await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS reply_at timestamptz`;
@@ -244,6 +245,7 @@ export async function GET(request) {
     const readyToSend = await q`SELECT d.id AS draft_id, l.id AS lead_id, l.company, l.email
       FROM drafts d JOIN leads l ON l.id = d.lead_id
       WHERE d.status = 'draft' AND coalesce(l.email, '') <> '' AND l.email_status = 'verified'
+        AND coalesce(l.outreach_hold, '') = ''
         AND NOT EXISTS (SELECT 1 FROM sent_letters s WHERE s.lead_id = l.id)`;
     for (const d of readyToSend) await q`UPDATE drafts SET status = 'queued' WHERE id = ${d.draft_id}`;
     const sentToday = await q`SELECT company, email, sent_at, message_id FROM sent_letters
@@ -298,6 +300,8 @@ export async function GET(request) {
     lines.push('SOURCES: ' + srcLine + '.');
     lines.push('MOVED: ' + moved + ' file(s) moved forward, ' + newLeads + ' new file(s), ' + escalated + ' escalated.');
     lines.push('LATE: ' + (late.length ? late.slice(0, 5).map((l) => l.company + ' (' + isoDay(l.next_date) + ')').join(', ') : 'none.'));
+    const heldCount = await q`SELECT count(*)::int AS n FROM leads WHERE coalesce(outreach_hold, '') <> ''`;
+    if (heldCount[0].n) lines.push('HELD BY HIS DECISION: ' + heldCount[0].n + ' letter(s) written and not sent; the files and the wording stay on record.');
     lines.push('LETTERS: ' + (sentToday.length
       ? sentToday.length + ' sent from info@omega7th.com today (' + sentToday.slice(0, 3).map((s2) => s2.company).join(', ') + ')' + (sentToday.length > 3 ? ' and ' + (sentToday.length - 3) + ' more' : '')
       : 'none sent yet today') + (readyToSend.length ? '; ' + readyToSend.length + ' ready to send.' : '.'));

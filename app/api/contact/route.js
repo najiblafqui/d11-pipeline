@@ -56,6 +56,15 @@ export async function POST(req) {
   const want = norm(company);
   const l = all.find((r) => norm(r.company).includes(want)) || null;
   if (!l) return NextResponse.json({ error: 'lead not found', tried: company }, { status: 404 });
+  if (body.hold) {
+    // He decided not to write: the file and the wording stay, the letter never goes out.
+    await q`ALTER TABLE leads ADD COLUMN IF NOT EXISTS outreach_hold text DEFAULT ''`;
+    const letter = String(body.hold.letter || '');
+    await q`UPDATE leads SET outreach_hold = ${String(body.hold.reason || 'held by his decision').slice(0, 300)},
+        notes = trim(coalesce(notes, '') || ${letter ? '\n\nLETTRE REDIGEE (non envoyee, gardee au dossier):\n' + letter : ''}),
+        updated_at = now() WHERE id = ${l.id}`;
+    return NextResponse.json({ ok: true, company: l.company, held: true });
+  }
   if (body.sent) {
     // A letter that actually left: keep its id so the panel and the brief can prove it.
     const v = body.sent;

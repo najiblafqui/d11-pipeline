@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { sql, ensureDb, toApi } from '../../../../lib/db';
+import { sql, ensureDb } from '../../../../lib/db';
+import { validate } from '../../../../lib/schema';
+import { toBoard, boardPayload } from '../../../../lib/opportunities';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,28 +10,32 @@ export async function PATCH(request, ctx) {
     await ensureDb();
     const { id } = await ctx.params;
     const b = await request.json();
-    if (!b.company || !String(b.company).trim()) {
-      return NextResponse.json({ error: 'Company is required.' }, { status: 400 });
-    }
+    const before = await sql()`SELECT id, title, subtitle, status, data FROM cc_records
+      WHERE id = ${id} AND module = 'opportunities'`;
+    if (before.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+
+    const payload = boardPayload(b);
+    const keep = {
+      status: before[0].status,
+      title: before[0].title,
+      subtitle: before[0].subtitle,
+      ...Object.fromEntries(Object.entries(before[0].data || {})),
+    };
+    const { values, data, errors } = validate('opportunities', payload, keep);
+    if (errors) return NextResponse.json({ error: 'validation', fields: errors }, { status: 422 });
+
+    // Keep every field the record already carried; the form only governs the fields it shows.
+    const merged = { ...(before[0].data || {}), ...data };
     const rows = await sql()`
-      UPDATE opportunities SET
-        company = ${String(b.company).trim()},
-        contact = ${b.contact || ''},
-        email = ${b.email || ''},
-        phone = ${b.phone || ''},
-        brand = ${b.brand || 'D11'},
-        stage = ${b.stage || 'Discovery'},
-        value = ${Number(b.value) || 0},
-        source = ${b.source || ''},
-        next_action = ${b.nextAction || ''},
-        next_date = ${b.nextDate || null},
-        notes = ${b.notes || ''},
-        is_sample = false,
-        updated_at = now()
+      UPDATE cc_records SET title = ${values.title}, subtitle = ${values.subtitle || ''},
+        status = ${values.status || before[0].status}, data = ${JSON.stringify(merged)}::jsonb
       WHERE id = ${id}
-      RETURNING *`;
-    if (rows.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json({ opportunity: toApi(rows[0]) });
+      RETURNING id, title, subtitle, status, data, created_at`;
+    await sql()`
+      INSERT INTO record_history (record_id, module, action, before, after, changed, by_who)
+      VALUES (${id}, 'opportunities', 'edited', ${JSON.stringify(before[0])}::jsonb,
+              ${JSON.stringify(rows[0])}::jsonb, ${Object.keys(data)}, 'Najib')`;
+    return NextResponse.json({ opportunity: toBoard(rows[0]) });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
@@ -39,8 +45,13 @@ export async function DELETE(request, ctx) {
   try {
     await ensureDb();
     const { id } = await ctx.params;
-    const rows = await sql()`DELETE FROM opportunities WHERE id = ${id} RETURNING id`;
-    if (rows.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const before = await sql()`SELECT id, title, subtitle, status, data FROM cc_records
+      WHERE id = ${id} AND module = 'opportunities'`;
+    if (before.length === 0) return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    await sql()`DELETE FROM cc_records WHERE id = ${id}`;
+    await sql()`
+      INSERT INTO record_history (record_id, module, action, before, after, changed, by_who)
+      VALUES (${id}, 'opportunities', 'deleted', ${JSON.stringify(before[0])}::jsonb, null, '{}', 'Najib')`;
     return NextResponse.json({ deleted: 1 });
   } catch (e) {
     return NextResponse.json({ error: e.message }, { status: 500 });
